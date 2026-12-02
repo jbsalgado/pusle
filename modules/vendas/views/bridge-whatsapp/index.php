@@ -331,11 +331,19 @@ $token = $loja->token_agente;
             <img id="qr-image" src="" alt="QR Code WhatsApp" class="hidden w-64 h-64 mx-auto rounded-lg" />
         </div>
 
-        <div class="mt-4">
+        <div class="mt-4 space-y-2">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-400 border border-amber-500/30">
                 <span class="animate-pulse w-2 h-2 rounded-full bg-amber-400"></span>
                 Aguardando leitura pelo celular
             </span>
+            <div id="qr-timeout-box" class="hidden pt-2 space-y-2">
+                <p class="text-[11px] text-amber-300 leading-relaxed">
+                    O QR Code demorou para responder. Tente solicitar novamente ou baixe a versão atualizada do <b>Pulse Agent</b> no PC da loja.
+                </p>
+                <button type="button" onclick="conectarWhatsapp()" class="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl transition">
+                    🔄 Solicitar QR Novamente
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -627,6 +635,8 @@ function atualizarStatus() {
                 img.src = data.qr_code.startsWith('data:') ? data.qr_code : 'data:image/png;base64,' + data.qr_code;
                 img.classList.remove('hidden');
                 spinner.classList.add('hidden');
+                document.getElementById('qr-timeout-box')?.classList.add('hidden');
+                if (window._qrTimeoutTimer) clearTimeout(window._qrTimeoutTimer);
             }
         })
         .catch(err => console.error('Erro polling:', err));
@@ -643,6 +653,15 @@ function conectarWhatsapp() {
     abrirModalQr();
     document.getElementById('qr-spinner').classList.remove('hidden');
     document.getElementById('qr-image').classList.add('hidden');
+    document.getElementById('qr-timeout-box')?.classList.add('hidden');
+
+    if (window._qrTimeoutTimer) clearTimeout(window._qrTimeoutTimer);
+    window._qrTimeoutTimer = setTimeout(() => {
+        const spinner = document.getElementById('qr-spinner');
+        if (spinner && !spinner.classList.contains('hidden')) {
+            document.getElementById('qr-timeout-box')?.classList.remove('hidden');
+        }
+    }, 20000);
 
     fetch('<?= Url::to(['/vendas/bridge-whatsapp/conectar']) ?>', { method: 'POST' })
         .then(r => r.json())

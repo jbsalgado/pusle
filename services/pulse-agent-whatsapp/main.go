@@ -39,8 +39,10 @@ var (
 	flagToken  = flag.String("token", "", "Token único do agente da loja")
 	flagDataDir = flag.String("data", "./data", "Diretório de armazenamento local da sessão SQLite")
 
-	client   *whatsmeow.Client
-	httpClient = &http.Client{Timeout: 30 * time.Second}
+	client         *whatsmeow.Client
+	storeContainer *sqlstore.Container
+	clientLog      waLog.Logger
+	httpClient     = &http.Client{Timeout: 30 * time.Second}
 )
 
 func main() {
@@ -103,13 +105,14 @@ func main() {
 		os.Exit(1)
 	}
 
-	deviceStore, err := container.GetFirstDevice(context.Background())
+	storeContainer = container
+	deviceStore, err := storeContainer.GetFirstDevice(context.Background())
 	if err != nil {
 		fmt.Printf("❌ Falha ao obter dispositivo local: %v\n", err)
 		os.Exit(1)
 	}
 
-	clientLog := waLog.Stdout("WhatsApp", "INFO", true)
+	clientLog = waLog.Stdout("WhatsApp", "INFO", true)
 	client = whatsmeow.NewClient(deviceStore, clientLog)
 	client.AddEventHandler(eventHandler)
 
@@ -155,6 +158,9 @@ func eventHandler(rawEvt interface{}) {
 
 	case *events.LoggedOut:
 		fmt.Println("🔴 WhatsApp DESCONECTADO (Sessão encerrada no celular).")
+		if client != nil && client.Store != nil && client.Store.ID != nil {
+			_ = client.Store.Delete(context.Background())
+		}
 		_ = notificarStatusVPS("disconnected", "", "")
 
 	case *events.Disconnected:
@@ -284,15 +290,35 @@ func gerarQrCode() {
 		return
 	}
 
-	if client.IsConnected() {
+	if client.IsConnected() && client.IsLoggedIn() {
 		fmt.Println("ℹ️ Já conectado ao WhatsApp. Não é necessário QR Code.")
+		var phone, name string
+		if client.Store != nil && client.Store.ID != nil {
+			phone = client.Store.ID.User
+			name = client.Store.PushName
+		}
+		_ = notificarStatusVPS("connected", phone, name)
 		return
 	}
 
-	qrChan, _ := client.GetQRChannel(context.Background())
-	err := client.Connect()
+	if client.IsConnected() {
+		client.Disconnect()
+	}
+
+	// Se houver sessão antiga/expirada gravada no SQLite, limpa para liberar GetQRChannel
+	if client.Store != nil && client.Store.ID != nil {
+		fmt.Println("🧹 Limpando sessão anterior inválida antes de gerar novo QR Code...")
+		_ = client.Store.Delete(context.Background())
+		if storeContainer != nil {
+			newDevice := storeContainer.NewDevice()
+			client = whatsmeow.NewClient(newDevice, clientLog)
+			client.AddEventHandler(eventHandler)
+		}
+	}
+
+	qrChan, err := client.GetQRChannel(context.Background())
 	if err != nil {
-		fmt.Printf("⚠️ Erro ao iniciar conexão do QR: %v\n", err)
+		fmt.Printf("⚠️ Erro ao obter canal de QR Code: %v\n", err)
 		return
 	}
 
@@ -300,18 +326,23 @@ func gerarQrCode() {
 		for evt := range qrChan {
 			if evt.Event == "code" {
 				fmt.Println("⚡ Novo QR Code gerado! Enviando para o painel web...")
-				// Converte código em imagem PNG
 				pngData, err := qrcode.Encode(evt.Code, qrcode.Medium, 256)
 				if err != nil {
+					fmt.Printf("⚠️ Erro ao codificar PNG do QR Code: %v\n", err)
 					continue
 				}
 				b64 := base64.StdEncoding.EncodeToString(pngData)
 				enviarQrCodeVPS("data:image/png;base64," + b64)
 			} else {
-				fmt.Printf("Evento de pareamento: %s\n", evt.Event)
+				fmt.Printf("Evento de pareamento: %s (erro: %v)\n", evt.Event, evt.Error)
 			}
 		}
 	}()
+
+	if err := client.Connect(); err != nil {
+		fmt.Printf("⚠️ Erro ao iniciar conexão do QR: %v\n", err)
+		return
+	}
 }
 
 func enviarQrCodeVPS(b64 string) {
@@ -321,8 +352,13 @@ func enviarQrCodeVPS(b64 string) {
 	data.Set("qr_code", b64)
 
 	resp, err := httpClient.PostForm(endpoint, data)
-	if err == nil {
-		resp.Body.Close()
+	if err != nil {
+		fmt.Printf("❌ Falha ao enviar QR Code para a VPS: %v\n", err)
+		return
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		fmt.Printf("⚠️ VPS retornou HTTP %d ao receber QR Code\n", resp.StatusCode)
 	}
 }
 
