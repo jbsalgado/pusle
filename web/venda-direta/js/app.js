@@ -235,15 +235,24 @@ function configurarListenerAuth() {
 async function registrarServiceWorker() {
     if ('serviceWorker' in navigator) {
         try {
-            const registration = await navigator.serviceWorker.register(`${CONFIG.URL_BASE_WEB}/venda-direta/sw.js`);
+            let jaRecarregouPorSw = false;
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                if (jaRecarregouPorSw) return;
+                jaRecarregouPorSw = true;
+                window.location.reload();
+            });
+
+            const registration = await navigator.serviceWorker.register(`${CONFIG.URL_BASE_WEB}/venda-direta/sw.js`, {
+                updateViaCache: 'none'
+            });
+            registration.update().catch(() => {});
+
             registration.addEventListener('updatefound', () => {
                 const newWorker = registration.installing;
+                if (!newWorker) return;
                 newWorker.addEventListener('statechange', () => {
                     if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                        if (confirm('Nova versão disponível! Deseja atualizar agora?')) {
-                            newWorker.postMessage({ type: 'SKIP_WAITING' });
-                            window.location.reload();
-                        }
+                        newWorker.postMessage({ type: 'SKIP_WAITING' });
                     }
                 });
             });
