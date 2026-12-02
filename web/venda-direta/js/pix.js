@@ -971,138 +971,174 @@ async function gerarComprovanteVenda(carrinho, dadosPedido) {
     <meta charset="UTF-8">
     <title>Comprovante de Venda</title>
     <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
         @media print {
             @page {
                 size: 80mm auto;
                 margin: 0;
             }
-            body {
-                margin: 0;
-                padding: 5mm;
+            html, body {
+                width: 72mm !important;
+                max-width: 72mm !important;
+                margin: 0 !important;
+                padding: 2mm 1.5mm !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
         }
         body {
-            font-family: 'Courier New', Courier, monospace;
-            font-weight: 700; /* Negrito uniforme para impressora térmica de alto contraste */
-            font-size: 12px;
-            width: 80mm;
+            font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+            font-weight: 700; /* Traço sólido e espesso para máxima nitidez em térmica 203 DPI */
+            font-size: 13px;
+            width: 72mm;
+            max-width: 72mm;
             margin: 0 auto;
-            padding: 4mm 3mm;
+            padding: 3mm 2mm;
             line-height: 1.35;
             color: #000000;
-            -webkit-font-smoothing: antialiased;
+            background: #ffffff;
         }
         .header {
             text-align: center;
-            border-bottom: 1px dashed #000000;
-            padding-bottom: 4px;
-            margin-bottom: 4px;
+            border-bottom: 1.5px dashed #000000;
+            padding-bottom: 5px;
+            margin-bottom: 5px;
         }
         .empresa-nome {
             font-weight: 900;
-            font-size: 15px;
+            font-size: 17px;
             margin-bottom: 3px;
             text-transform: uppercase;
-            letter-spacing: 0.3px;
+            letter-spacing: 0.2px;
+            line-height: 1.2;
         }
         .empresa-dados {
             font-weight: 700;
-            font-size: 11px;
+            font-size: 12px;
             margin: 2px 0;
             color: #000000;
         }
         .titulo {
             text-align: center;
             font-weight: 900;
-            font-size: 14px;
-            margin: 6px 0;
+            font-size: 15px;
+            margin: 6px 0 4px 0;
             text-transform: uppercase;
-            letter-spacing: 0.3px;
+            letter-spacing: 0.2px;
         }
         .linha {
-            border-bottom: 1px dashed #000000;
-            margin: 4px 0;
+            border-bottom: 1.5px dashed #000000;
+            margin: 5px 0;
             padding-bottom: 2px;
         }
         .item {
-            margin: 5px 0;
+            margin: 6px 0;
         }
         .item-descricao {
-            font-weight: 900;
-            font-size: 13px;
+            font-weight: 800;
+            font-size: 13.5px;
             text-transform: uppercase;
-            letter-spacing: 0.2px;
             margin-bottom: 2px;
-            line-height: 1.3;
+            line-height: 1.25;
+            word-break: break-word;
         }
         .item-detalhes {
             font-weight: 700;
-            font-size: 12px;
+            font-size: 12.5px;
             display: flex;
             justify-content: space-between;
+            align-items: baseline;
+            gap: 6px;
             color: #000000;
+        }
+        .item-detalhes span:last-child {
+            white-space: nowrap;
+            font-weight: 800;
+        }
+        .resumo-linha {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 6px;
+            margin-bottom: 3px;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #000000;
+        }
+        .resumo-linha span:last-child {
+            white-space: nowrap;
+            font-weight: 800;
         }
         .total {
             text-align: right;
             font-weight: 900;
-            font-size: 15px;
+            font-size: 17px;
             margin-top: 6px;
-            padding-top: 4px;
+            padding-top: 5px;
             border-top: 2px solid #000000;
             color: #000000;
+            white-space: nowrap;
         }
         .pagamento {
             margin: 6px 0;
-            padding: 4px 0;
-            border-top: 1px dashed #000000;
-            border-bottom: 1px dashed #000000;
+            padding: 5px 0;
+            border-top: 1.5px dashed #000000;
+            border-bottom: 1.5px dashed #000000;
             font-weight: 700;
-            font-size: 12px;
+            font-size: 12.5px;
+            color: #000000;
         }
         .pagamento-tipo {
             font-weight: 900;
             margin-bottom: 3px;
-            font-size: 12px;
+            font-size: 13px;
         }
         .footer {
             text-align: center;
             font-weight: 700;
-            font-size: 11px;
+            font-size: 12px;
             margin-top: 8px;
-            padding-top: 4px;
-            border-top: 1px dashed #000000;
+            padding-top: 5px;
+            border-top: 1.5px dashed #000000;
             color: #000000;
         }
         .data-hora {
             text-align: center;
             font-weight: 700;
-            font-size: 11px;
-            margin: 4px 0;
+            font-size: 12px;
+            margin: 3px 0;
             color: #000000;
         }
         .separador {
-            text-align: center;
-            font-weight: 900;
-            margin: 4px 0;
-            font-size: 11px;
-            color: #000000;
+            border-bottom: 1.5px dashed #000000;
+            height: 0;
+            margin: 6px 0;
+            overflow: hidden;
+            font-size: 0;
+            line-height: 0;
         }
         .tabela-parcelas {
             margin: 8px 0;
             width: 100%;
             border-collapse: collapse;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 700;
         }
         .tabela-parcelas th,
         .tabela-parcelas td {
-            border: 1px solid #000000;
+            border: 1.5px solid #000000;
             padding: 3px;
             text-align: left;
             color: #000000;
         }
         .tabela-parcelas th {
-            background-color: #f0f0f0;
+            background-color: #ffffff;
+            font-weight: 900;
+        }
             font-weight: 900;
             text-align: center;
         }
@@ -1139,15 +1175,18 @@ async function gerarComprovanteVenda(carrinho, dadosPedido) {
         ${dataHora}
     </div>
     
-    <div style="text-align: center; font-weight: bold; font-size: 12px; margin: 5px 0;">
+    <div style="text-align: center; font-weight: 900; font-size: 13.5px; margin: 5px 0;">
         VENDA Nº: ${(() => {
             const idFinal = dadosVenda.id || 
+                            dadosVenda.venda_id ||
                             dadosPedido.venda_id || 
+                            dadosPedido.pedido_id ||
                             dadosPedido.id || 
                             dadosVenda.prest_vendas_id || 
                             dadosPedido.prest_vendas_id || 
                             (dadosVenda.data && dadosVenda.data.id) || 
                             (dadosPedido.data && dadosPedido.data.id) || 
+                            (dadosPedido.venda_dados_completos && dadosPedido.venda_dados_completos.id) ||
                             (dadosVenda.venda && dadosVenda.venda.id) || 
                             '???';
             return String(idFinal).toUpperCase().substring(0, 8);
@@ -1155,10 +1194,10 @@ async function gerarComprovanteVenda(carrinho, dadosPedido) {
     </div>
     
     ${dadosPedido.cliente ? `
-    <div class="separador">--------------------------------</div>
-    <div style="margin: 8px 0;">
-        <div style="font-weight: bold; margin-bottom: 5px;">CLIENTE:</div>
-        <div style="font-size: 11px; line-height: 1.4;">
+    <div class="separador"></div>
+    <div style="margin: 6px 0;">
+        <div style="font-weight: 900; font-size: 12.5px; margin-bottom: 3px;">CLIENTE:</div>
+        <div style="font-size: 12.5px; font-weight: 700; line-height: 1.35;">
             <div><strong>${dadosPedido.cliente.nome || dadosPedido.cliente.nome_completo || 'Cliente'}</strong></div>
             ${dadosPedido.cliente.cpf ? `<div>CPF: ${formatarCpfCnpj(dadosPedido.cliente.cpf)}</div>` : ''}
             ${dadosPedido.cliente.telefone ? `<div>Fone: ${formatarTelefone(dadosPedido.cliente.telefone)}</div>` : ''}
@@ -1170,15 +1209,13 @@ async function gerarComprovanteVenda(carrinho, dadosPedido) {
     ` : ''}
 
     ${dadosPedido.cpf_consumidor ? `
-    <div style="margin: 6px 0; padding: 5px 0; border-top: 1px dashed #000;">
-        <div style="font-weight: bold; font-size: 11px;">CONSUMIDOR CPF:</div>
-        <div style="font-size: 11px;">${dadosPedido.cpf_consumidor}</div>
+    <div style="margin: 5px 0; padding: 5px 0; border-top: 1.5px dashed #000;">
+        <div style="font-weight: 900; font-size: 12px;">CONSUMIDOR CPF:</div>
+        <div style="font-size: 12.5px; font-weight: 700;">${dadosPedido.cpf_consumidor}</div>
     </div>
     ` : ''}
     
-    <div class="linha"></div>
-    
-    <div class="separador">--------------------------------</div>
+    <div class="separador"></div>
     
     ${itensComprovante.map(item => {
         // Normalização de campos (compatível com frontend e backend/snake_case)
@@ -1221,44 +1258,44 @@ async function gerarComprovanteVenda(carrinho, dadosPedido) {
     `;
     }).join('')}
     
-    <div class="separador">--------------------------------</div>
+    <div class="separador"></div>
     
-    <div style="font-size: 11px; font-weight: 700; color: #000000; margin-bottom: 5px;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+    <div style="margin-bottom: 5px;">
+        <div class="resumo-linha">
             <span>TOTAL DE ITENS:</span>
             <span>${itensComprovante.length}</span>
         </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+        <div class="resumo-linha">
             <span>TOTAL DE PEÇAS:</span>
             <span>${itensComprovante.reduce((acc, item) => acc + (parseFloat(item.quantidade) || 0), 0)}</span>
         </div>
         ${totalDescontos > 0 ? `
-        <div style="display: flex; justify-content: space-between; margin-bottom: 2px; color: #000000;">
+        <div class="resumo-linha">
             <span>SUBTOTAL BRUTO:</span>
             <span>${formatarMoeda(subtotalGeral)}</span>
         </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 2px; color: #000000;">
+        <div class="resumo-linha">
             <span>DESCONTOS NOS ITENS:</span>
             <span>-${formatarMoeda(totalDescontos)}</span>
         </div>
         ` : ''}
-        <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+        <div class="resumo-linha">
             <span>SUBTOTAL:</span>
             <span>${formatarMoeda(subtotalItensLiquido)}</span>
         </div>
         ${descontoGlobalValor > 0 ? `
-        <div style="display: flex; justify-content: space-between; margin-bottom: 2px; color: #000000;">
-            <span>DESCONTO NESSA VENDA${(descontoGlobalTipo === 'porcentagem' || descontoGlobalTipo === '%') ? ' (%)' : ''}:</span>
+        <div class="resumo-linha">
+            <span>DESCONTO VENDA${(descontoGlobalTipo === 'porcentagem' || descontoGlobalTipo === '%') ? ' (%)' : ''}:</span>
             <span>-${formatarMoeda(descontoGlobalValor)}</span>
         </div>
-        ${descontoGlobalObs ? `<div style="font-size: 10px; color: #000000; font-weight: 700; text-align: right; margin-bottom: 2px;">(${descontoGlobalObs})</div>` : ''}
+        ${descontoGlobalObs ? `<div style="font-size: 11.5px; color: #000000; font-weight: 700; text-align: right; margin-bottom: 2px;">(${descontoGlobalObs})</div>` : ''}
         ` : ''}
         ${acrescimoValor > 0 ? `
-        <div style="display: flex; justify-content: space-between; margin-bottom: 2px; color: #000000;">
+        <div class="resumo-linha">
              <span>ACRÉSCIMO / TAXAS${acrescimoTipo ? ' (' + acrescimoTipo + ')' : ''}:</span>
              <span>+${formatarMoeda(acrescimoValor)}</span>
         </div>
-        ${acrescimoObs ? `<div style="font-size: 10px; color: #000000; font-weight: 700; text-align: right; margin-bottom: 2px;">(${acrescimoObs})</div>` : ''}
+        ${acrescimoObs ? `<div style="font-size: 11.5px; color: #000000; font-weight: 700; text-align: right; margin-bottom: 2px;">(${acrescimoObs})</div>` : ''}
         ` : ''}
     </div>
 
@@ -1266,32 +1303,40 @@ async function gerarComprovanteVenda(carrinho, dadosPedido) {
         TOTAL: ${valorFormatado}
     </div>
     
-    <div class="pagamento" style="font-size: 11px; margin-top: 5px; line-height: 1.4;">
+    <div class="pagamento">
         ${(() => {
             const parcelas = dadosVenda.parcelas || dadosPedido.parcelas || [];
             const isMultiplo = (dadosPedido.forma_pagamento === 'Múltiplas Formas' || dadosVenda.forma_pagamento_nome === 'Múltiplas Formas');
             if (isMultiplo && parcelas.length > 0) {
-                let htmlDetail = '<div style="font-weight: bold; margin-bottom: 3px;">FORMA DE PAGAMENTO: Múltiplas Formas</div>';
+                let htmlDetail = '<div class="pagamento-tipo">FORMA DE PAGAMENTO: Múltiplas Formas</div>';
                 parcelas.forEach((p, idx) => {
                     const nomeForma = p.formaPagamento?.nome || 'Forma ' + (idx + 1);
                     const val = parseFloat(p.valor_parcela || 0);
-                    htmlDetail += `<div style="display: flex; justify-content: space-between; padding-left: 5px;"><span>• ${nomeForma}</span><span>${formatarMoeda(val)}</span></div>`;
+                    htmlDetail += `<div class="resumo-linha" style="padding-left: 4px;"><span>• ${nomeForma}</span><span>${formatarMoeda(val)}</span></div>`;
                 });
-                htmlDetail += `<div class="separador" style="margin: 3px 0;">--------------------------------</div>`;
-                htmlDetail += `<div style="display: flex; justify-content: space-between; font-weight: bold;"><span>TOTAL PAGO:</span><span>${valorFormatado}</span></div>`;
+                htmlDetail += `<div class="separador"></div>`;
+                htmlDetail += `<div class="resumo-linha" style="font-weight: 900;"><span>TOTAL PAGO:</span><span>${valorFormatado}</span></div>`;
                 return htmlDetail;
             }
+            const fpResolvida = dadosPedido.forma_pagamento
+                || dadosVenda.forma_pagamento_nome
+                || (dadosVenda.formaPagamento && dadosVenda.formaPagamento.nome)
+                || (Array.isArray(window.formasPagamento) && dadosPedido.forma_pagamento_id
+                    ? (window.formasPagamento.find(f => String(f.id) === String(dadosPedido.forma_pagamento_id))?.nome || null)
+                    : null)
+                || (dadosPedido.tipo_pagamento_selecionado ? String(dadosPedido.tipo_pagamento_selecionado).replace(/_/g, ' ') : null)
+                || 'Não informado';
             return `
-                <div class="pagamento-tipo" style="font-weight: bold;">FORMA DE PAGAMENTO: ${dadosPedido.forma_pagamento || dadosVenda.forma_pagamento_nome || 'Não informado'}</div>
-                ${dadosPedido.numero_parcelas === 1 ? `<div>VALOR PAGO: ${valorFormatado}</div>` : `<div>${dadosPedido.numero_parcelas}x de ${formatarMoeda(valorTotal / dadosPedido.numero_parcelas)}</div>`}
+                <div class="pagamento-tipo">FORMA DE PAGAMENTO: ${fpResolvida}</div>
+                <div style="font-size: 12.5px; font-weight: 800;">${(dadosPedido.numero_parcelas || 1) === 1 ? `VALOR PAGO: ${valorFormatado}` : `${dadosPedido.numero_parcelas}x de ${formatarMoeda(valorTotal / dadosPedido.numero_parcelas)}`}</div>
             `;
         })()}
     </div>
 
     ${dadosPedido.observacoes ? `
-    <div style="margin: 8px 0; border-top: 1px dashed #000; padding-top: 5px;">
-        <div style="font-weight: bold; margin-bottom: 2px;">OBSERVAÇÕES:</div>
-        <div style="font-size: 10px; font-style: italic;">${dadosPedido.observacoes}</div>
+    <div style="margin: 6px 0; padding-top: 4px;">
+        <div style="font-weight: 900; font-size: 12.5px; margin-bottom: 2px;">OBSERVAÇÕES:</div>
+        <div style="font-size: 12.5px; font-weight: 700; line-height: 1.35; word-break: break-word;">${dadosPedido.observacoes}</div>
     </div>
     ` : ''}
     
@@ -1690,14 +1735,15 @@ function abrirJanelaImpressao() {
             win.document.write(window.dadosComprovanteAtual.htmlComprovante);
             win.document.close();
             win.focus();
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            if (!isMobile) {
+                win.onafterprint = () => {
+                    try { win.close(); } catch (_) {}
+                };
+            }
             setTimeout(() => {
                 win.print();
-                // Fecha a aba temporária após a impressão no desktop
-                const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-                if (!isMobile) {
-                    setTimeout(() => win.close(), 500);
-                }
-            }, 500);
+            }, 350);
         } else {
             alert('Não foi possível abrir a janela de impressão. Verifique se os popups estão permitidos neste navegador.');
         }
