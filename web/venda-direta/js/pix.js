@@ -994,13 +994,14 @@ async function gerarComprovanteVenda(carrinho, dadosPedido) {
             font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
             font-weight: 700; /* Traço sólido e espesso para máxima nitidez em térmica 203 DPI */
             font-size: 13px;
-            width: 72mm;
-            max-width: 72mm;
+            width: 340px;
+            max-width: 100%;
             margin: 0 auto;
-            padding: 3mm 2mm;
+            padding: 16px 14px;
             line-height: 1.35;
             color: #000000;
             background: #ffffff;
+            overflow-x: hidden;
         }
         .header {
             text-align: center;
@@ -2142,18 +2143,40 @@ async function garantirImagemComprovante() {
             return false;
         }
         
-        // Garante que o documento do iframe esteja completamente renderizado
-        const doc = iframe.contentDocument || iframe.contentWindow.document;
-        
-        const canvas = await html2canvas(doc.body, {
-            backgroundColor: '#ffffff',
-            scale: 2,
-            logging: false,
-            useCORS: true,
-            allowTaint: false,
-            width: doc.body.scrollWidth,
-            height: doc.body.scrollHeight
-        });
+        // Garante que o documento do iframe esteja completamente renderizado e sem corte de scroll
+        const iframeWin = iframe.contentWindow;
+        const doc = iframe.contentDocument || iframeWin.document;
+        const alturaAnterior = iframe.style.height;
+
+        if (iframeWin) iframeWin.scrollTo(0, 0);
+        doc.documentElement.scrollTop = 0;
+        doc.body.scrollTop = 0;
+
+        const larguraReal = Math.ceil(Math.max(doc.body.scrollWidth, doc.body.offsetWidth, 340));
+        const alturaReal = Math.ceil(Math.max(doc.body.scrollHeight, doc.body.offsetHeight)) + 16;
+
+        iframe.style.height = alturaReal + 'px';
+
+        let canvas;
+        try {
+            canvas = await html2canvas(doc.body, {
+                backgroundColor: '#ffffff',
+                scale: 2,
+                logging: false,
+                useCORS: true,
+                allowTaint: false,
+                x: 0,
+                y: 0,
+                scrollX: 0,
+                scrollY: 0,
+                width: larguraReal,
+                height: alturaReal,
+                windowWidth: larguraReal,
+                windowHeight: alturaReal
+            });
+        } finally {
+            iframe.style.height = alturaAnterior || '500px';
+        }
         
         return new Promise((resolve) => {
             canvas.toBlob((blob) => {
@@ -2170,7 +2193,7 @@ async function garantirImagemComprovante() {
                     console.error('[PIX] Erro ao gerar blob do canvas.');
                     resolve(false);
                 }
-            }, 'image/jpeg', 0.8);
+            }, 'image/png');
         });
     } catch (e) {
         console.error('[PIX] Erro ao gerar imagem do comprovante:', e);
