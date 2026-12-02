@@ -158,9 +158,7 @@ func eventHandler(rawEvt interface{}) {
 
 	case *events.LoggedOut:
 		fmt.Println("🔴 WhatsApp DESCONECTADO (Sessão encerrada no celular).")
-		if client != nil && client.Store != nil && client.Store.ID != nil {
-			_ = client.Store.Delete(context.Background())
-		}
+		resetarCliente()
 		_ = notificarStatusVPS("disconnected", "", "")
 
 	case *events.Disconnected:
@@ -285,6 +283,20 @@ func processarComando(data json.RawMessage) {
 	}
 }
 
+func resetarCliente() {
+	if client != nil && client.IsConnected() {
+		client.Disconnect()
+	}
+	if client != nil && client.Store != nil && client.Store.ID != nil {
+		_ = client.Store.Delete(context.Background())
+	}
+	if storeContainer != nil {
+		newDevice := storeContainer.NewDevice()
+		client = whatsmeow.NewClient(newDevice, clientLog)
+		client.AddEventHandler(eventHandler)
+	}
+}
+
 func gerarQrCode() {
 	if client == nil {
 		return
@@ -301,20 +313,10 @@ func gerarQrCode() {
 		return
 	}
 
-	if client.IsConnected() {
-		client.Disconnect()
-	}
-
-	// Se houver sessão antiga/expirada gravada no SQLite, limpa para liberar GetQRChannel
-	if client.Store != nil && client.Store.ID != nil {
-		fmt.Println("🧹 Limpando sessão anterior inválida antes de gerar novo QR Code...")
-		_ = client.Store.Delete(context.Background())
-		if storeContainer != nil {
-			newDevice := storeContainer.NewDevice()
-			client = whatsmeow.NewClient(newDevice, clientLog)
-			client.AddEventHandler(eventHandler)
-		}
-	}
+	// Sempre recria o client com um Device novo e limpo antes de pedir QR Code
+	// (evita "invalid use of deleted device" após LoggedOut ou sessão expirada)
+	fmt.Println("🧹 Preparando nova sessão limpa para gerar QR Code...")
+	resetarCliente()
 
 	qrChan, err := client.GetQRChannel(context.Background())
 	if err != nil {
