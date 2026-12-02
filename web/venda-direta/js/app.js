@@ -2738,10 +2738,27 @@ function inicializarEventListeners() {
 
             // 3. Gera e exibe o comprovante
             const itensComprovante = originalDadosPedido?.itens || originalDadosPedido?.carrinho || [];
+            const mapaGatewayNome = {
+                mercadopago_pix: 'PIX Mercado Pago',
+                mercadopago_cartao: 'Cartão Mercado Pago',
+                mercadopago_point: 'Maquininha Mercado Pago',
+                mercadopago_wallet: 'Carteira Digital Mercado Pago',
+                asaas: 'Asaas'
+            };
+            const fpEncontrada = originalDadosPedido?.forma_pagamento_id && Array.isArray(window.formasPagamento)
+                ? window.formasPagamento.find(f => String(f.id) === String(originalDadosPedido.forma_pagamento_id))?.nome
+                : null;
+            const idFinalComprovante = pedidoId || originalDadosPedido?.venda_id || originalDadosPedido?.id || null;
+            const dadosComprovanteFinal = {
+                ...(originalDadosPedido || {}),
+                id: idFinalComprovante,
+                venda_id: idFinalComprovante,
+                forma_pagamento: originalDadosPedido?.forma_pagamento || fpEncontrada || mapaGatewayNome[gateway] || 'Pagamento Confirmado'
+            };
             
             if (window.gerarComprovanteVenda) {
-                console.log('[App] 📄 Abrindo comprovante automático...');
-                await window.gerarComprovanteVenda(itensComprovante, originalDadosPedido || { id: pedidoId });
+                console.log('[App] 📄 Abrindo comprovante automático...', { idFinalComprovante, forma: dadosComprovanteFinal.forma_pagamento });
+                await window.gerarComprovanteVenda(itensComprovante, dadosComprovanteFinal);
             } else {
                 console.warn('[App] ⚠️ Função gerarComprovanteVenda não encontrada no window');
                 alert('Venda confirmada! Por favor, recarregue a página para ver o comprovante.');

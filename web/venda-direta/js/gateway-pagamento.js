@@ -21,6 +21,22 @@ function obterTenantIdLoja() {
 }
 
 /**
+ * Extrai o UUID do pedido independentemente do envelope retornado pela API
+ */
+function extrairPedidoId(respPedido) {
+    return (
+        respPedido?.dados?.id ||
+        respPedido?.dados?.data?.id ||
+        respPedido?.dados?.venda?.id ||
+        respPedido?.dados?.data?.venda?.id ||
+        respPedido?.dados?.venda_id ||
+        respPedido?.dados?.data?.venda_id ||
+        respPedido?.id ||
+        null
+    );
+}
+
+/**
  * Processa pagamento via gateway externo ou fluxo interno
  */
 export async function processarPagamento(dadosPedido, carrinho, cliente) {
@@ -92,7 +108,10 @@ async function processarMercadoPagoPixDinamico(dadosPedido, carrinho, cliente) {
             throw new Error('Falha ao registrar pedido antes de gerar Pix: ' + (respPedido.erro || 'Erro desconhecido'));
         }
 
-        const pedidoId = respPedido.dados?.id || respPedido.dados?.venda?.id || respPedido.dados?.venda_id;
+        const pedidoId = extrairPedidoId(respPedido);
+        if (!pedidoId) {
+            throw new Error('ID da venda não retornado pelo servidor antes de gerar o Pix.');
+        }
         const valorTotal = carrinho.reduce((t, i) => t + ((i.preco_final || i.preco_venda_sugerido) * i.quantidade), 0);
 
         const tenantId = obterTenantIdLoja();
@@ -271,6 +290,8 @@ function iniciarPollingPixMercadoPago(paymentId, pedidoId, dadosPedido, carrinho
                                 originalDadosPedido: {
                                     ...dadosPedido,
                                     id: pedidoId,
+                                    venda_id: pedidoId,
+                                    forma_pagamento: dadosPedido.forma_pagamento || 'PIX Mercado Pago',
                                     itens: carrinho,
                                     carrinho: carrinho
                                 }
@@ -300,7 +321,10 @@ async function processarMercadoPagoCarteiraDigital(dadosPedido, carrinho, client
             throw new Error('Falha ao registrar pedido antes de gerar Carteira Digital: ' + (respPedido.erro || 'Erro desconhecido'));
         }
 
-        const pedidoId = respPedido.dados?.id || respPedido.dados?.venda?.id || respPedido.dados?.venda_id;
+        const pedidoId = extrairPedidoId(respPedido);
+        if (!pedidoId) {
+            throw new Error('ID da venda não retornado pelo servidor antes de gerar o Pix.');
+        }
         const valorTotal = carrinho.reduce((t, i) => t + ((i.preco_final || i.preco_venda_sugerido) * i.quantidade), 0);
 
         const tenantId = obterTenantIdLoja();
@@ -542,7 +566,7 @@ async function processarMercadoPagoCartaoOnline(dadosPedido, carrinho, cliente) 
             throw new Error('Falha ao registrar pedido antes de cobrar cartão: ' + (respPedido.erro || 'Erro desconhecido'));
         }
 
-        const pedidoId = respPedido.dados?.data?.id || respPedido.dados?.id || respPedido.dados?.venda?.id || respPedido.dados?.venda_id;
+        const pedidoId = extrairPedidoId(respPedido);
         const valorTotal = carrinho.reduce((t, i) => t + ((i.preco_final || i.preco_venda_sugerido) * i.quantidade), 0);
 
         // 2. Exibir modal do Cartão transparente
@@ -1299,7 +1323,7 @@ async function processarMercadoPagoPoint(dadosPedido, carrinho, cliente) {
             throw new Error('Falha ao registrar pedido antes do pagamento: ' + (respPedido.erro || 'Erro desconhecido'));
         }
 
-        const pedidoId = respPedido.dados?.id || respPedido.dados?.venda?.id;
+        const pedidoId = extrairPedidoId(respPedido);
         const valorTotal = carrinho.reduce((t, i) => t + ((i.preco_final || i.preco_venda_sugerido) * i.quantidade), 0);
 
         // 4. Enviar para a Maquineta
