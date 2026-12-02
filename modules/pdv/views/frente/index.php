@@ -117,11 +117,15 @@ foreach ($formasPagamento as $fp) {
 
         <!-- COLUNA ESQUERDA: IDENTIDADE, INPUT DO LEITOR E ATALHOS -->
         <aside class="w-80 lg:w-96 bg-gradient-to-b from-blue-900 via-blue-800 to-indigo-950 text-white flex flex-col justify-between p-4 shrink-0 border-r border-blue-950">
-            <!-- Banner / Foto do Produto -->
+            <!-- Banner / Foto do Produto para o Cliente -->
             <div class="space-y-3">
-                <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-4 text-center min-h-[210px] flex flex-col items-center justify-center">
-                    <img id="pdv-produto-foto" src="" alt="" class="hidden max-h-40 rounded-xl object-contain bg-white p-1 mb-2 shadow">
-                    <div id="pdv-banner-institucional" class="space-y-2">
+                <div class="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl p-3 text-center min-h-[240px] flex flex-col items-center justify-center">
+                    <div id="pdv-produto-card-foto" class="hidden w-full bg-white rounded-xl p-2.5 shadow-lg flex flex-col items-center">
+                        <img id="pdv-produto-foto" src="" alt="Produto" onerror="tratarErroFotoPdv()" class="max-h-44 w-full object-contain rounded-lg">
+                        <div id="pdv-produto-foto-nome" class="mt-2 text-xs font-black text-slate-900 uppercase line-clamp-2 leading-tight"></div>
+                        <div id="pdv-produto-foto-preco" class="text-sm font-mono font-black text-blue-900 mt-0.5"></div>
+                    </div>
+                    <div id="pdv-banner-institucional" class="space-y-2 p-2">
                         <div class="text-3xl font-serif italic text-amber-300">Obrigado</div>
                         <p class="text-xs text-blue-100 leading-relaxed">
                             Sua preferência é a nossa maior motivação.
@@ -681,7 +685,7 @@ foreach ($formasPagamento as $fp) {
                 document.getElementById('visor-qtd-produto').textContent = '0,000';
                 document.getElementById('visor-unit-produto').textContent = 'R$ 0,00';
                 document.getElementById('visor-total-produto').textContent = 'R$ 0,00';
-                document.getElementById('pdv-produto-foto').classList.add('hidden');
+                document.getElementById('pdv-produto-card-foto').classList.add('hidden');
                 document.getElementById('pdv-banner-institucional').classList.remove('hidden');
             } else {
                 const ativo = pdvState.itens[pdvState.indiceSelecionado] || pdvState.itens[pdvState.itens.length - 1];
@@ -690,14 +694,17 @@ foreach ($formasPagamento as $fp) {
                 document.getElementById('visor-unit-produto').textContent = `R$ ${ativo.preco_unitario.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
                 document.getElementById('visor-total-produto').textContent = `R$ ${ativo.subtotal.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
 
+                const cardFoto = document.getElementById('pdv-produto-card-foto');
                 const img = document.getElementById('pdv-produto-foto');
                 const banner = document.getElementById('pdv-banner-institucional');
                 if (ativo.foto_url) {
                     img.src = ativo.foto_url;
-                    img.classList.remove('hidden');
+                    document.getElementById('pdv-produto-foto-nome').textContent = ativo.nome;
+                    document.getElementById('pdv-produto-foto-preco').textContent = `R$ ${ativo.preco_unitario.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} / ${ativo.unidade || 'UN'}`;
+                    cardFoto.classList.remove('hidden');
                     banner.classList.add('hidden');
                 } else {
-                    img.classList.add('hidden');
+                    cardFoto.classList.add('hidden');
                     banner.classList.remove('hidden');
                 }
 
@@ -1589,11 +1596,16 @@ foreach ($formasPagamento as $fp) {
                     balanca_pesavel: p.balanca_pesavel,
                     venda_fracionada: p.venda_fracionada,
                     tara_padrao: p.tara_padrao || 0,
-                    foto_url: null,
+                    foto_url: p.foto_url || null,
                 };
             } catch (_) {
                 return null;
             }
+        }
+
+        function tratarErroFotoPdv() {
+            document.getElementById('pdv-produto-card-foto').classList.add('hidden');
+            document.getElementById('pdv-banner-institucional').classList.remove('hidden');
         }
 
         window.addEventListener('online', () => {

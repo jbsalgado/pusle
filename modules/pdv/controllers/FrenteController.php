@@ -234,6 +234,7 @@ class FrenteController extends Controller
         $termo = trim((string)$q);
 
         $query = Produto::find()
+            ->with(['fotos'])
             ->where(['usuario_id' => $tenantId, 'ativo' => true]);
 
         if ($termo !== '') {
@@ -277,6 +278,7 @@ class FrenteController extends Controller
         $tenantId = $usuario ? $usuario->getTenantId() : null;
 
         $produtos = Produto::find()
+            ->with(['fotos'])
             ->where(['usuario_id' => $tenantId, 'ativo' => true])
             ->orderBy(['nome' => SORT_ASC])
             ->limit(2000)
@@ -295,6 +297,7 @@ class FrenteController extends Controller
                 'balanca_pesavel' => (bool)$p->balanca_pesavel,
                 'venda_fracionada' => (bool)$p->venda_fracionada,
                 'tara_padrao' => (float)($p->tara_padrao ?? 0),
+                'foto_url' => $this->resolverFotoProduto($p),
             ];
         }
 
@@ -867,8 +870,13 @@ class FrenteController extends Controller
 
     private function resolverFotoProduto(Produto $produto): ?string
     {
-        if (!empty($produto->foto_principal)) {
-            return $produto->foto_principal;
+        try {
+            $foto = $produto->getFotoPrincipal();
+            if ($foto && !empty($foto->arquivo_path)) {
+                return $foto->getUrl();
+            }
+        } catch (\Throwable $e) {
+            Yii::warning('Erro ao resolver foto do produto no PDV: ' . $e->getMessage(), __METHOD__);
         }
         return null;
     }
