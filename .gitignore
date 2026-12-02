@@ -49,3 +49,6 @@ captures/
 .externalNativeBuild/
 /data/
 /pulse-agent-linux
+*.env
+!*.env.example
+check_vps_status.sh

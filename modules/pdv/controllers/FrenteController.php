@@ -417,6 +417,140 @@ class FrenteController extends Controller
     }
 
     /**
+     * Lista as últimas vendas do turno/dia para reimpressão rápida no PDV (F11)
+     */
+    public function actionUltimasVendas()
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        $usuario = Yii::$app->user->identity;
+        $tenantId = $usuario ? $usuario->getTenantId() : null;
+        $hojeInicio = date('Y-m-d 00:00:00');
+
+        $vendas = Venda::find()
+            ->where(['usuario_id' => $tenantId, 'tipo_venda' => Venda::TIPO_BALCAO])
+            ->andWhere(['>=', 'data_venda', $hojeInicio])
+            ->with(['itens.produto', 'cliente', 'formaPagamento'])
+            ->orderBy(['data_venda' => SORT_DESC])
+            ->limit(30)
+            ->all();
+
+        $lista = [];
+        foreach ($vendas as $v) {
+            $itensData = [];
+            foreach ($v->itens as $it) {
+                $itensData[] = [
+                    'nome' => $it->produto ? $it->produto->nome : ($it->nome_item_manual ?: 'Item'),
+                    'unidade' => $it->produto && $it->produto->unidade_medida ? $it->produto->unidade_medida : 'UN',
+                    'quantidade' => (float)$it->quantidade,
+                    'preco_unitario' => (float)$it->preco_unitario_venda,
+                    'subtotal' => (float)$it->valor_total_item,
+                ];
+            }
+
+            $lista[] = [
+                'venda_id' => (string)$v->id,
+                'numero_cupom' => strtoupper(substr($v->id, 0, 8)),
+                'data_hora' => $v->data_venda ? date('d/m/Y H:i:s', strtotime($v->data_venda)) : '',
+                'valor_total' => (float)$v->valor_total,
+                'status' => $v->status_venda_codigo,
+                'forma_pagamento' => $v->formaPagamento ? $v->formaPagamento->nome : 'Balcão',
+                'cliente_nome' => $v->cliente ? $v->cliente->nome_completo : null,
+                'cpf' => $v->cpf_consumidor ?: ($v->cliente ? $v->cliente->cpf : ''),
+                'itens' => $itensData,
+            ];
+        }
+
+        return ['success' => true, 'vendas' => $lista];
+    }
+
+    /**
+     * Retorna resumo do caixa aberto para conferência antes do fechamento
+     */
+    public function actionResumoCaixa()
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        $usuario = Yii::$app->user->identity;
+        $tenantId = $usuario ? $usuario->getTenantId() : null;
+
+        $caixa = Caixa::find()
+            ->where(['usuario_id' => $tenantId, 'status' => Caixa::STATUS_ABERTO])
+            ->orderBy(['data_abertura' => SORT_DESC])
+            ->one();
+
+        if (!$caixa) {
+            return ['success' => false, 'message' => 'Nenhum caixa aberto no momento.'];
+        }
+
+        $entradas = (float)CaixaMovimentacao::find()
+            ->where(['caixa_id' => $caixa->id, 'tipo' => CaixaMovimentacao::TIPO_ENTRADA])
+            ->sum('valor') ?? 0;
+
+        $saidas = (float)CaixaMovimentacao::find()
+            ->where(['caixa_id' => $caixa->id, 'tipo' => CaixaMovimentacao::TIPO_SAIDA])
+            ->sum('valor') ?? 0;
+
+        $esperado = (float)$caixa->calcularValorEsperado();
+
+        return [
+            'success' => true,
+            'resumo' => [
+                'caixa_id' => (string)$caixa->id,
+                'data_abertura' => $caixa->data_abertura ? date('d/m/Y H:i', strtotime($caixa->data_abertura)) : '',
+                'valor_inicial' => (float)$caixa->valor_inicial,
+                'entradas' => $entradas,
+                'saidas' => $saidas,
+                'valor_esperado' => $esperado,
+            ],
+        ];
+    }
+
+    /**
+     * Fecha o caixa aberto diretamente pelo PDV
+     */
+    public function actionFecharCaixa()
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+
+        $usuario = Yii::$app->user->identity;
+        $tenantId = $usuario ? $usuario->getTenantId() : null;
+        $payload = json_decode(Yii::$app->request->getRawBody(), true) ?: Yii::$app->request->post();
+
+        $caixa = Caixa::find()
+            ->where(['usuario_id' => $tenantId, 'status' => Caixa::STATUS_ABERTO])
+            ->orderBy(['data_abertura' => SORT_DESC])
+            ->one();
+
+        if (!$caixa) {
+            return ['success' => false, 'message' => 'Nenhum caixa aberto encontrado.'];
+        }
+
+        $valorInformado = (float)($payload['valor_final'] ?? 0);
+        $obs = trim((string)($payload['observacoes'] ?? 'Fechamento via PDV Frente de Caixa'));
+        $esperado = (float)$caixa->calcularValorEsperado();
+
+        $caixa->valor_esperado = $esperado;
+        $caixa->valor_final = $valorInformado;
+        $caixa->diferenca = round($valorInformado - $esperado, 2);
+        $caixa->data_fechamento = date('Y-m-d H:i:s');
+        $caixa->status = Caixa::STATUS_FECHADO;
+        if ($obs !== '') {
+            $caixa->observacoes = ($caixa->observacoes ? $caixa->observacoes . "\n" : '') . $obs;
+        }
+
+        if ($caixa->save(false)) {
+            return [
+                'success' => true,
+                'message' => 'Caixa fechado com sucesso!',
+                'diferenca' => (float)$caixa->diferenca,
+            ];
+        }
+
+        return ['success' => false, 'message' => 'Erro ao fechar o caixa.'];
+    }
+
+    /**
      * Finaliza a venda do PDV, dá baixa no estoque e registra no Caixa Aberto
      */
     public function actionFinalizarVenda()

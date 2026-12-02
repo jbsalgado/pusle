@@ -79,10 +79,11 @@ const idbKeyval = {
 // ✅ CHAVE DE ARMAZENAMENTO CORRETA (Baseada em config.js)
 const PEDIDO_PENDENTE_KEY = 'pedido_pendente_pwa';
 
-// Detectar ambiente automaticamente
-const isProduction = self.location.hostname !== 'localhost' && self.location.hostname !== '127.0.0.1';
-const URL_API = isProduction ? '/pulse/web/index.php' : '/pulse/basic/web/index.php';
-const URL_BASE_WEB = isProduction ? '/pulse/web' : '/pulse/basic/web';
+// Escopo dinâmico a partir do sw.js (compatível com domínio raiz e subpasta)
+const SW_DIR = self.location.pathname.replace(/\/sw\.js.*$/, '');
+const ROOT_PREFIX = SW_DIR.replace(/\/catalogo$/, '');
+const URL_API = ROOT_PREFIX ? `${ROOT_PREFIX}/index.php` : '';
+const URL_BASE_WEB = ROOT_PREFIX;
 
 // ==================================================================
 // ✅ AJUSTE: LÓGICA PARA OBTER O ID DA LOJA (COPIADO DO config.js)
@@ -116,21 +117,21 @@ const ID_USUARIO_LOJA = getLojaId();
 const API_PRODUTO_URL = `${URL_API}/api/produto?usuario_id=${ID_USUARIO_LOJA}`;
 const API_PEDIDO_URL = `${URL_API}/api/pedido`;
 
-// ✅ AJUSTE: Incrementado para v26 para invalidar cache legado
-const CACHE_NAME = 'catalogo-cache-v26'; 
+// ✅ AJUSTE: v27 - Escopo dinâmico e Network First com no-cache
+const CACHE_NAME = 'catalogo-cache-v27'; 
 
 const APP_SHELL_FILES = [
-    `${URL_BASE_WEB}/catalogo/index.html`,
-    `${URL_BASE_WEB}/catalogo/js/app.js`,
-    `${URL_BASE_WEB}/catalogo/style.css`,
-    `${URL_BASE_WEB}/catalogo/manifest.json`,
-    `${URL_BASE_WEB}/catalogo/js/idb-keyval.js`,
+    `${SW_DIR}/`,
+    `${SW_DIR}/index.html`,
+    `${SW_DIR}/js/app.js`,
+    `${SW_DIR}/style.css`,
+    `${SW_DIR}/manifest.json`,
+    `${SW_DIR}/js/idb-keyval.js`,
 ];
 
-// Arquivos críticos que SEMPRE devem buscar na rede primeiro
 const CRITICAL_FILES = [
-    `${URL_BASE_WEB}/catalogo/index.html`,
-    `${URL_BASE_WEB}/catalogo/js/app.js`
+    `${SW_DIR}/index.html`,
+    `${SW_DIR}/js/app.js`
 ];
 
 // Evento de Instalação
@@ -253,7 +254,7 @@ self.addEventListener('fetch', event => {
 
     // 3. ARQUIVOS DE CÓDIGO (JS, HTML, CSS) - SEMPRE NETWORK-FIRST
     // Garante que qualquer atualização nos scripts do catálogo seja refletida imediatamente
-    const isCodeAsset = url.pathname.endsWith('.js') || url.pathname.endsWith('.html') || url.pathname.endsWith('.css');
+    const isCodeAsset = event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.js') || url.pathname.endsWith('.html') || url.pathname.endsWith('.css');
     const isCriticalFile = isCodeAsset || CRITICAL_FILES.some(file => 
         event.request.url.includes(file)
     );
@@ -261,7 +262,7 @@ self.addEventListener('fetch', event => {
     if (isCriticalFile) {
         console.log('[SW] Arquivo de código detectado, usando Network-First:', event.request.url);
         event.respondWith(
-            fetch(event.request)
+            fetch(event.request, { cache: 'no-cache' })
                 .then(networkResponse => {
                     // Clone ANTES de fazer qualquer operação
                     if (networkResponse.ok) {

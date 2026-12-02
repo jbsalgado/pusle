@@ -33,3 +33,4 @@ class m261117_012000_add_fiado_support_to_clientes extends Migration
         }
     }
 }
+

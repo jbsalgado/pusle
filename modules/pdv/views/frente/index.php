@@ -89,6 +89,14 @@ foreach ($formasPagamento as $fp) {
                 </button>
             </div>
 
+            <button type="button" onclick="abrirModalUltimasVendas()" class="px-2.5 py-1.5 bg-blue-800/70 hover:bg-blue-700 text-xs font-bold rounded-lg border border-blue-600/50 transition" title="Últimas vendas do turno (F11)">
+                🧾 Vendas (F11)
+            </button>
+
+            <button type="button" onclick="abrirModalFecharCaixa()" id="btn-fechar-caixa-topo" class="<?= $caixaAberto ? '' : 'hidden ' ?>px-2.5 py-1.5 bg-amber-600/80 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition" title="Conferir e fechar caixa aberto">
+                🔒 Fechar Caixa
+            </button>
+
             <button type="button" onclick="abrirModalConfig()" class="px-2.5 py-1.5 bg-blue-800/70 hover:bg-blue-700 text-xs font-bold rounded-lg border border-blue-600/50 transition" title="Configurações de Leitor e Balança">
                 ⚙️ Config
             </button>
@@ -520,6 +528,49 @@ foreach ($formasPagamento as $fp) {
         </div>
     </div>
 
+    <!-- MODAL F11: ÚLTIMAS VENDAS DO TURNO -->
+    <div id="modal-ultimas-vendas" class="fixed inset-0 z-50 bg-black/75 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="bg-blue-950 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-black text-base">🧾 Últimas Vendas do Turno (Hoje)</h3>
+                <button type="button" onclick="fecharModais()" class="text-blue-200 hover:text-white font-bold">✕</button>
+            </div>
+            <div id="lista-ultimas-vendas-pdv" class="flex-1 overflow-y-auto divide-y divide-slate-200 p-3"></div>
+        </div>
+    </div>
+
+    <!-- MODAL FECHAR CAIXA -->
+    <div id="modal-fechar-caixa" class="fixed inset-0 z-50 bg-black/75 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="bg-amber-600 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-black text-base">🔒 Fechamento de Caixa</h3>
+                <button type="button" onclick="fecharModais()" class="text-amber-100 hover:text-white font-bold">✕</button>
+            </div>
+            <div class="p-5 space-y-3 text-sm">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 text-xs">
+                    <div class="flex justify-between"><span>Abertura:</span><strong id="fc-abertura">-</strong></div>
+                    <div class="flex justify-between"><span>Fundo Inicial:</span><strong id="fc-inicial" class="font-mono">R$ 0,00</strong></div>
+                    <div class="flex justify-between text-emerald-700"><span>Entradas (Vendas + Supr.):</span><strong id="fc-entradas" class="font-mono">R$ 0,00</strong></div>
+                    <div class="flex justify-between text-rose-700"><span>Saídas (Sangrias):</span><strong id="fc-saidas" class="font-mono">R$ 0,00</strong></div>
+                    <div class="flex justify-between pt-1.5 border-t border-slate-300 text-sm font-black">
+                        <span>Saldo Esperado:</span><span id="fc-esperado" class="font-mono text-blue-900">R$ 0,00</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Valor Conferido em Caixa (R$)</label>
+                    <input type="number" step="0.01" min="0" id="fc-valor-final" class="w-full border-2 border-slate-300 rounded-xl px-3 py-2 font-mono font-black text-xl">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Observações</label>
+                    <input type="text" id="fc-observacoes" placeholder="Opcional" class="w-full border-2 border-slate-300 rounded-xl px-3 py-2 text-xs">
+                </div>
+                <button type="button" onclick="confirmarFechamentoCaixa()" class="w-full py-3 bg-amber-600 hover:bg-amber-500 text-white font-black text-xs rounded-xl shadow">
+                    Confirmar Fechamento de Caixa
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- ÁREA OCULTA PARA IMPRESSÃO TÉRMICA 80MM -->
     <div id="area-cupom-impressao" class="hidden"></div>
 
@@ -585,6 +636,7 @@ foreach ($formasPagamento as $fp) {
             else if (e.key === 'F8') { e.preventDefault(); usarPesoBalancaNoUltimoItem(); }
             else if (e.key === 'F9') { e.preventDefault(); abrirModalMovimentacao(); }
             else if (e.key === 'F10') { e.preventDefault(); abrirModalFinalizar(); }
+            else if (e.key === 'F11') { e.preventDefault(); abrirModalUltimasVendas(); }
             else if (e.key === 'Escape') {
                 const algumModalAberto = Array.from(document.querySelectorAll('[id^="modal-"]')).some(m => !m.classList.contains('hidden'));
                 if (algumModalAberto) fecharModais();
@@ -943,9 +995,107 @@ foreach ($formasPagamento as $fp) {
                 badge.textContent = '● CAIXA ABERTO';
                 badge.className = 'px-3 py-1 rounded-full text-xs font-black tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-400/40';
                 badge.onclick = null;
+                document.getElementById('btn-fechar-caixa-topo')?.classList.remove('hidden');
                 fecharModais();
             } else {
                 alert(data.message || 'Erro ao abrir caixa');
+            }
+        }
+
+        let ultimasVendasCache = [];
+
+        async function abrirModalUltimasVendas() {
+            const lista = document.getElementById('lista-ultimas-vendas-pdv');
+            lista.innerHTML = '<div class="p-6 text-center text-slate-400 text-sm">Carregando vendas do turno...</div>';
+            document.getElementById('modal-ultimas-vendas').classList.remove('hidden');
+
+            try {
+                const res = await fetch('<?= Url::to(['/pdv/frente/ultimas-vendas']) ?>');
+                const data = await res.json();
+                ultimasVendasCache = data.vendas || [];
+                if (!ultimasVendasCache.length) {
+                    lista.innerHTML = '<div class="p-6 text-center text-slate-400 text-sm">Nenhuma venda registrada hoje.</div>';
+                    return;
+                }
+                lista.innerHTML = ultimasVendasCache.map((v, idx) => `
+                    <div class="py-2.5 px-2 flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-black text-slate-900 text-xs">#${v.numero_cupom} • ${v.data_hora} ${v.cliente_nome ? '• ' + v.cliente_nome : ''}</div>
+                            <div class="text-[11px] text-slate-500">${v.forma_pagamento} • ${v.itens.length} item(ns) • Status: ${v.status}</div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="font-mono font-black text-emerald-700 text-sm">R$ ${Number(v.valor_total).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                            <button type="button" onclick="reimprimirVendaHistorico(${idx})" class="px-2.5 py-1.5 bg-blue-900 hover:bg-blue-800 text-white font-bold text-[11px] rounded-lg">
+                                🖨️ 80mm
+                            </button>
+                            <a href="<?= Url::to(['/vendas/venda/imprimir']) ?>?id=${encodeURIComponent(v.venda_id)}" target="_blank" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] rounded-lg border border-slate-300">
+                                📄 Oficial
+                            </a>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (_) {
+                lista.innerHTML = '<div class="p-6 text-center text-rose-500 text-sm">Erro ao carregar vendas do turno.</div>';
+            }
+        }
+
+        function reimprimirVendaHistorico(idx) {
+            const v = ultimasVendasCache[idx];
+            if (!v) return;
+            imprimirCupomTermico({
+                venda: { numero_cupom: v.numero_cupom, data_hora: v.data_hora, valor_total: v.valor_total, venda_id: v.venda_id },
+                itens: v.itens,
+                desconto: 0,
+                pagamentos: [{ nome: v.forma_pagamento, valor: v.valor_total }],
+                cpf: v.cpf || '',
+                cliente: v.cliente_nome ? { nome: v.cliente_nome, cpf: v.cpf } : null,
+                troco: 0,
+            });
+        }
+
+        async function abrirModalFecharCaixa() {
+            try {
+                const res = await fetch('<?= Url::to(['/pdv/frente/resumo-caixa']) ?>');
+                const data = await res.json();
+                if (!data.success) {
+                    alert(data.message || 'Nenhum caixa aberto.');
+                    return;
+                }
+                const r = data.resumo;
+                document.getElementById('fc-abertura').textContent = r.data_abertura || '-';
+                document.getElementById('fc-inicial').textContent = `R$ ${Number(r.valor_inicial).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+                document.getElementById('fc-entradas').textContent = `R$ ${Number(r.entradas).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+                document.getElementById('fc-saidas').textContent = `R$ ${Number(r.saidas).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+                document.getElementById('fc-esperado').textContent = `R$ ${Number(r.valor_esperado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+                document.getElementById('fc-valor-final').value = Number(r.valor_esperado).toFixed(2);
+                document.getElementById('modal-fechar-caixa').classList.remove('hidden');
+            } catch (_) {
+                alert('Erro ao carregar resumo do caixa.');
+            }
+        }
+
+        async function confirmarFechamentoCaixa() {
+            if (!confirm('Confirma o fechamento do caixa atual?')) return;
+            const valorFinal = parseFloat(document.getElementById('fc-valor-final').value || '0');
+            const observacoes = document.getElementById('fc-observacoes').value;
+
+            const res = await fetch('<?= Url::to(['/pdv/frente/fechar-caixa']) ?>', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ valor_final: valorFinal, observacoes })
+            });
+            const data = await res.json();
+            if (data.success) {
+                pdvState.caixaAberto = false;
+                const badge = document.getElementById('badge-status-caixa');
+                badge.textContent = '● CAIXA FECHADO (Clique p/ abrir)';
+                badge.className = 'px-3 py-1 rounded-full text-xs font-black tracking-wide bg-rose-500/20 text-rose-300 border border-rose-400/40 cursor-pointer';
+                badge.onclick = abrirModalCaixa;
+                document.getElementById('btn-fechar-caixa-topo')?.classList.add('hidden');
+                fecharModais();
+                alert(`✓ Caixa fechado! Diferença: R$ ${Number(data.diferenca || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`);
+            } else {
+                alert(data.message || 'Erro ao fechar caixa');
             }
         }
 

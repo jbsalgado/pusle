@@ -59,11 +59,12 @@ const idbKeyval = {
     }
 };
 
-// Configurações
+// Configurações (dinâmicas a partir do escopo real do SW)
 const FILA_PEDIDOS_KEY = 'fila_orcamentos_pendentes';
-const isProduction = self.location.hostname !== 'localhost' && self.location.hostname !== '127.0.0.1';
-const URL_API = isProduction ? '/pulse/web/index.php' : '/pulse/basic/web/index.php';
-const URL_BASE_WEB = isProduction ? '/pulse/web' : '/pulse/basic/web';
+const SW_DIR = self.location.pathname.replace(/\/sw\.js.*$/, '');
+const ROOT_PREFIX = SW_DIR.replace(/\/orcamento$/, '');
+const URL_API = ROOT_PREFIX ? `${ROOT_PREFIX}/index.php` : '';
+const URL_BASE_WEB = ROOT_PREFIX;
 
 const getLojaId = () => {
     const pathname = self.location.pathname;
@@ -86,22 +87,17 @@ const ID_USUARIO_LOJA = getLojaId();
 const API_PRODUTO_URL = `${URL_API}/api/produto?usuario_id=${ID_USUARIO_LOJA}`;
 const API_PEDIDO_URL = `${URL_API}/api/pedido`;
 
-// 🔥 ATUALIZAÇÃO IMPORTANTE: v12 trava de estoque no catalogo de orcamento
-const CACHE_NAME = 'orcamento-cache-v12';
+// 🔥 ATUALIZAÇÃO: v13 - Escopo dinâmico e Network First para HTML/JS/CSS
+const CACHE_NAME = 'orcamento-cache-v13';
 
 const APP_SHELL_FILES = [
-    `${URL_BASE_WEB}/orcamento/index.html`,
-    `${URL_BASE_WEB}/orcamento/js/app.js`,
-    `${URL_BASE_WEB}/orcamento/js/pix.js`,
-    `${URL_BASE_WEB}/orcamento/style.css`,
-    `${URL_BASE_WEB}/orcamento/manifest.json`,
-    `${URL_BASE_WEB}/orcamento/js/idb-keyval.js`,
-];
-
-const CRITICAL_FILES = [
-    `${URL_BASE_WEB}/orcamento/index.html`,
-    `${URL_BASE_WEB}/orcamento/js/app.js`,
-    `${URL_BASE_WEB}/orcamento/js/pix.js`
+    `${SW_DIR}/`,
+    `${SW_DIR}/index.html`,
+    `${SW_DIR}/js/app.js`,
+    `${SW_DIR}/js/pix.js`,
+    `${SW_DIR}/style.css`,
+    `${SW_DIR}/manifest.json`,
+    `${SW_DIR}/js/idb-keyval.js`,
 ];
 
 // Install
@@ -174,11 +170,20 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    // 4. Arquivos Críticos (Network First)
-    const isCriticalFile = CRITICAL_FILES.some(file => event.request.url.includes(file));
-    if (isCriticalFile) {
+    // 4. HTML, JS e CSS sempre Network First
+    const isCodeOrHtml =
+        event.request.mode === 'navigate' ||
+        event.request.destination === 'document' ||
+        event.request.destination === 'script' ||
+        event.request.destination === 'style' ||
+        url.pathname.endsWith('/') ||
+        url.pathname.endsWith('.html') ||
+        url.pathname.endsWith('.js') ||
+        url.pathname.endsWith('.css');
+
+    if (isCodeOrHtml) {
         event.respondWith(
-            fetch(event.request)
+            fetch(event.request, { cache: 'no-cache' })
                 .then(networkResponse => {
                     if (networkResponse.ok) {
                         const responseToCache = networkResponse.clone();
