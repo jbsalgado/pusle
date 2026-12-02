@@ -84,11 +84,7 @@ async function processarMercadoPagoPixDinamico(dadosPedido, carrinho, cliente) {
 
         // 1. Criar pré-registro do pedido para obter UUID válido
         const { finalizarPedido } = await import('./order.js');
-        const backupHabilitado = GATEWAY_CONFIG.habilitado;
-        GATEWAY_CONFIG.habilitado = false; 
-
-        const respPedido = await finalizarPedido(dadosPedido, carrinho);
-        GATEWAY_CONFIG.habilitado = backupHabilitado;
+        const respPedido = await finalizarPedido({ ...dadosPedido, _ignorarGateway: true }, carrinho);
 
         if (!respPedido.sucesso) {
             throw new Error('Falha ao registrar pedido antes de gerar Pix: ' + (respPedido.erro || 'Erro desconhecido'));
@@ -296,11 +292,7 @@ async function processarMercadoPagoCarteiraDigital(dadosPedido, carrinho, client
 
         // 1. Criar pré-registro do pedido para obter UUID válido
         const { finalizarPedido } = await import('./order.js');
-        const backupHabilitado = GATEWAY_CONFIG.habilitado;
-        GATEWAY_CONFIG.habilitado = false; 
-
-        const respPedido = await finalizarPedido(dadosPedido, carrinho);
-        GATEWAY_CONFIG.habilitado = backupHabilitado;
+        const respPedido = await finalizarPedido({ ...dadosPedido, _ignorarGateway: true }, carrinho);
 
         if (!respPedido.sucesso) {
             throw new Error('Falha ao registrar pedido antes de gerar Carteira Digital: ' + (respPedido.erro || 'Erro desconhecido'));
@@ -542,11 +534,7 @@ async function processarMercadoPagoCartaoOnline(dadosPedido, carrinho, cliente) 
 
         // 1. Criar pré-registro do pedido para obter UUID válido
         const { finalizarPedido } = await import('./order.js');
-        const backupHabilitado = GATEWAY_CONFIG.habilitado;
-        GATEWAY_CONFIG.habilitado = false; 
-
-        const respPedido = await finalizarPedido(dadosPedido, carrinho);
-        GATEWAY_CONFIG.habilitado = backupHabilitado;
+        const respPedido = await finalizarPedido({ ...dadosPedido, _ignorarGateway: true }, carrinho);
 
         if (!respPedido.sucesso) {
             throw new Error('Falha ao registrar pedido antes de cobrar cartão: ' + (respPedido.erro || 'Erro desconhecido'));
@@ -1302,12 +1290,7 @@ async function processarMercadoPagoPoint(dadosPedido, carrinho, cliente) {
 
         // 3. Criar o pedido no banco primeiro para ter um ID de referência
         const { finalizarPedido } = await import('./order.js');
-        // Temporariamente desabilitamos o gateway para criar o registro do pedido
-        const backupHabilitado = GATEWAY_CONFIG.habilitado;
-        GATEWAY_CONFIG.habilitado = false; 
-        
-        const respPedido = await finalizarPedido(dadosPedido, carrinho);
-        GATEWAY_CONFIG.habilitado = backupHabilitado;
+        const respPedido = await finalizarPedido({ ...dadosPedido, _ignorarGateway: true }, carrinho);
 
         if (!respPedido.sucesso) {
             throw new Error('Falha ao registrar pedido antes do pagamento: ' + (respPedido.erro || 'Erro desconhecido'));

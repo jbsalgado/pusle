@@ -1,4 +1,4 @@
-import { carregarConfigLoja, GATEWAY_CONFIG, CONFIG, API_ENDPOINTS, ELEMENTOS_CRITICOS } from './config.js?v=20261008_v2';
+import { carregarConfigLoja, GATEWAY_CONFIG, CONFIG, API_ENDPOINTS, ELEMENTOS_CRITICOS } from './config.js';
 import { fetchWithAuth } from './api.js';
 import { 
     getCarrinho, setCarrinho, adicionarAoCarrinho, removerDoCarrinho,
@@ -2304,6 +2304,7 @@ window.confirmarPedido = async function() {
             total_carrinho: calcularTotalCarrinho()
         });
 
+        btnConfirmar.textContent = 'Finalizando venda...';
         const carrinho = getCarrinho();
         const resultado = await finalizarPedido(dadosPedido, carrinho);
         
@@ -2556,6 +2557,8 @@ window.confirmarPedido = async function() {
             btnConfirmar.textContent = '✅ Confirmar Venda';
         } else {
             alert(`Erro: ${resultado.mensagem}`);
+            btnConfirmar.disabled = false;
+            btnConfirmar.textContent = '✅ Confirmar Venda';
         }
     } catch (error) {
         console.error('Erro:', error);

@@ -29,11 +29,17 @@ export async function fetchWithAuth(url, options = {}) {
         headers['Authorization'] = `Bearer ${token}`;
     }
     
+    const controller = new AbortController();
+    const timeoutMs = options.timeoutMs || 25000;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
     try {
         const response = await fetch(url, {
             ...options,
-            headers: headers
+            headers: headers,
+            signal: options.signal || controller.signal
         });
+        clearTimeout(timeoutId);
         
         // Trata erro de autenticação (401 ou 403)
         if (response.status === 401 || response.status === 403) {
@@ -52,6 +58,12 @@ export async function fetchWithAuth(url, options = {}) {
         
         return response;
     } catch (error) {
+        clearTimeout(timeoutId);
+        if (error.name === 'AbortError') {
+            const timeoutErr = new Error('Tempo esgotado ao conectar com o servidor. Tente novamente.');
+            timeoutErr.name = 'TimeoutError';
+            throw timeoutErr;
+        }
         console.error(`[API] ❌ Erro na requisição para ${url}:`, error);
         throw error;
     }
