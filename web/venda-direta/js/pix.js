@@ -702,10 +702,10 @@ window.confirmarRecebimentoPix = async function() {
         }
     }
     
-        // Salva dados para exibir comprovante após reload
+        // Salva dados para exibir comprovante após reload (desembrulhando .data se existir)
         const { formatarMoeda } = await import('./utils.js');
         sessionStorage.setItem('venda_confirmada_comprovante', JSON.stringify({
-            venda: vendaConfirmada,
+            venda: vendaConfirmada?.data || vendaConfirmada,
             dadosPedido: window.dadosPedidoPix,
             carrinho: carrinho,
             formaPagamento: 'PIX'

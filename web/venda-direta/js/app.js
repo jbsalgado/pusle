@@ -3038,16 +3038,26 @@ async function verificarComprovantePosReload() {
         // Importa função de comprovante
         const { gerarComprovanteVenda } = await import('./pix.js?v=20261202_v2');
         
+        // Desembrulha envelope { success, data: { id, ... } } retornado por /api/pedido/confirmar-recebimento
+        const vendaObj = dados.venda?.data || dados.venda?.venda || dados.venda || {};
+        const vendaIdFinal =
+            vendaObj.id ||
+            vendaObj.venda_id ||
+            dados.dadosPedido?.venda_id ||
+            dados.dadosPedido?.id ||
+            null;
+
         // Gera e exibe o comprovante
         await gerarComprovanteVenda(dados.carrinho, {
             ...dados.dadosPedido,
-            venda: dados.venda, // Passa objeto completo da venda (incluindo acréscimos)
-            venda_id: dados.venda.id,
+            venda: vendaObj, // Passa objeto real da venda (incluindo acréscimos e ID)
+            id: vendaIdFinal,
+            venda_id: vendaIdFinal,
             itens: dados.carrinho,
-            valorTotal: dados.venda.valor_total,
-            forma_pagamento: dados.formaPagamento,
-            parcelas: dados.venda.parcelas || null,
-            cliente: dados.venda.cliente || null
+            valorTotal: vendaObj.valor_total || dados.dadosPedido?.valorTotal,
+            forma_pagamento: dados.formaPagamento || vendaObj.formaPagamento?.nome || dados.dadosPedido?.forma_pagamento,
+            parcelas: vendaObj.parcelas || dados.dadosPedido?.parcelas || null,
+            cliente: vendaObj.cliente || dados.dadosPedido?.cliente || null
         });
         
     } catch (error) {
