@@ -288,7 +288,23 @@ configurarSincronizacaoManual();
  * FUNÇÃO PRINCIPAL: Finalizar Pedido (VENDA DIRETA)
  * VENDA DIRETA: Pode usar gateway externo (Mercado Pago/Asaas) ou fluxo interno
  */
+let _finalizarPedidoEmAndamento = 0;
+
 export async function finalizarPedido(dadosPedido, carrinho) {
+    // Guarda anti-recursão: no máximo 2 níveis (pedido principal + pré-registro do gateway)
+    if (_finalizarPedidoEmAndamento >= 2) {
+        console.error('[Order] 🛑 Recursão detectada em finalizarPedido. Abortando para evitar travamento.');
+        throw new Error('Falha interna ao finalizar a venda (chamada repetida). Recarregue a página e tente novamente.');
+    }
+    _finalizarPedidoEmAndamento++;
+    try {
+        return await _finalizarPedidoInterno(dadosPedido, carrinho);
+    } finally {
+        _finalizarPedidoEmAndamento--;
+    }
+}
+
+async function _finalizarPedidoInterno(dadosPedido, carrinho) {
     try {
         // 1️⃣ VALIDAR DADOS
         validarDadosPedido(dadosPedido, carrinho);

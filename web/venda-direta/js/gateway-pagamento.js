@@ -24,7 +24,9 @@ function obterTenantIdLoja() {
  * Processa pagamento via gateway externo ou fluxo interno
  */
 export async function processarPagamento(dadosPedido, carrinho, cliente) {
-    const gateway = GATEWAY_CONFIG.gateway;
+    // Fonte única de verdade: window.GATEWAY_CONFIG (mesma usada pelo order.js).
+    // Evita divergência entre instâncias de config.js carregadas com/sem query string.
+    const gateway = (window.GATEWAY_CONFIG && window.GATEWAY_CONFIG.gateway) || GATEWAY_CONFIG.gateway;
     
     console.log('[Gateway] 💳 Processando pagamento via:', gateway);
     
@@ -1111,7 +1113,8 @@ async function processarAsaas(dadosPedido, carrinho, cliente) {
  */
 async function processarFluxoInterno(dadosPedido, carrinho) {
     const { finalizarPedido } = await import('./order.js');
-    return await finalizarPedido(dadosPedido, carrinho);
+    // _ignorarGateway evita que o order.js volte a chamar processarPagamento (loop infinito)
+    return await finalizarPedido({ ...dadosPedido, _ignorarGateway: true }, carrinho);
 }
 
 /**

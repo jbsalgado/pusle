@@ -66,6 +66,33 @@ export async function buscarClientePorCpf(cpf, idUsuarioLoja) {
 }
 
 /**
+ * Busca cliente por ID (UUID) — usado para enviar dados reais ao gateway de pagamento
+ */
+export async function buscarClientePorId(clienteId) {
+    if (!clienteId) return null;
+
+    const response = await fetchWithAuth(`${API_ENDPOINTS.CLIENTE}/${clienteId}`);
+    if (response.status === 404) return null;
+    if (!response.ok) {
+        throw new Error(`Erro ao buscar cliente: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const c = data.cliente || data.data || data;
+    if (!c || !c.id) return null;
+
+    const partes = String(c.nome_completo || 'Cliente').trim().split(/\s+/);
+    return {
+        ...c,
+        nome: partes[0] || 'Cliente',
+        sobrenome: partes.slice(1).join(' ') || 'Balcão',
+        email: c.email || 'cliente@pdv.com',
+        telefone: c.telefone || '',
+        cpf_cnpj: c.cpf || ''
+    };
+}
+
+/**
  * Cadastra novo cliente
  */
 export async function cadastrarCliente(dadosCliente) {
