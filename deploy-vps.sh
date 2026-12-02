@@ -60,3 +60,4 @@ deploy_host "72.61.221.180" "/srv/http/pulse-top-construcoes" "/srv/http/pulse-a
 
 rm -f "$TAR_FILE"
 echo "=== Deploy concluído nas 7 instâncias com sucesso! ==="
+
