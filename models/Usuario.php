@@ -53,10 +53,10 @@ class Usuario extends \yii\db\ActiveRecord implements IdentityInterface
     public function rules()
     {
         return [
-            [['email', 'auth_key', 'mercadopago_public_key', 'mercadopago_access_token', 'mp_access_token', 'mp_refresh_token', 'mp_public_key', 'mp_user_id', 'mp_token_expiration', 'asaas_api_key', 'blocked_at', 'confirmed_at'], 'default', 'value' => null],
+            [['email', 'auth_key', 'password_reset_token', 'password_reset_expires_at', 'mercadopago_public_key', 'mercadopago_access_token', 'mp_access_token', 'mp_refresh_token', 'mp_public_key', 'mp_user_id', 'mp_token_expiration', 'asaas_api_key', 'blocked_at', 'confirmed_at'], 'default', 'value' => null],
             [['id', 'nome', 'hash_senha', 'cpf', 'telefone', 'username'], 'required'],
             [['id'], 'string'],
-            [['data_criacao', 'data_atualizacao', 'blocked_at', 'confirmed_at', 'mp_token_expiration'], 'safe'],
+            [['data_criacao', 'data_atualizacao', 'blocked_at', 'confirmed_at', 'mp_token_expiration', 'password_reset_expires_at'], 'safe'],
             [['api_de_pagamento', 'mercadopago_sandbox', 'asaas_sandbox', 'eh_dono_loja', 'is_admin', 'pix_estatico_liberado_admin'], 'boolean'],
             [['api_de_pagamento'], 'default', 'value' => false],
             [['eh_dono_loja'], 'default', 'value' => false],
@@ -73,7 +73,7 @@ class Usuario extends \yii\db\ActiveRecord implements IdentityInterface
             [['nome', 'email', 'catalogo_path'], 'string', 'max' => 100],
             [['username'], 'string', 'max' => 50],
             [['username'], 'unique'],
-            [['hash_senha', 'mercadopago_public_key', 'mercadopago_access_token', 'mp_access_token', 'mp_refresh_token', 'mp_public_key', 'mp_user_id', 'asaas_api_key'], 'string', 'max' => 255],
+            [['hash_senha', 'password_reset_token', 'mercadopago_public_key', 'mercadopago_access_token', 'mp_access_token', 'mp_refresh_token', 'mp_public_key', 'mp_user_id', 'asaas_api_key'], 'string', 'max' => 255],
             [['cpf'], 'string', 'max' => 20],
             [['telefone'], 'string', 'max' => 30],
             [['auth_key'], 'string', 'max' => 32],
@@ -523,6 +523,65 @@ class Usuario extends \yii\db\ActiveRecord implements IdentityInterface
     public function generateAuthKey()
     {
         $this->auth_key = Yii::$app->security->generateRandomString();
+    }
+
+    /**
+     * Gera token temporário para redefinição de senha (padrão: válido por 1 hora).
+     */
+    public function generatePasswordResetToken(int $ttlSeconds = 3600): void
+    {
+        $this->password_reset_token = Yii::$app->security->generateRandomString(48) . '_' . time();
+        $this->password_reset_expires_at = date('Y-m-d H:i:s', time() + $ttlSeconds);
+    }
+
+    /**
+     * Verifica se o token ainda está dentro da validade.
+     */
+    public function isPasswordResetTokenValid(?string $token): bool
+    {
+        if (empty($token) || empty($this->password_reset_token) || !hash_equals($this->password_reset_token, $token)) {
+            return false;
+        }
+        if (empty($this->password_reset_expires_at)) {
+            return false;
+        }
+        return strtotime($this->password_reset_expires_at) >= time();
+    }
+
+    /**
+     * Verifica se já houve solicitação recente para evitar spam de e-mails.
+     */
+    public function isRecentlyRequestedPasswordReset(int $cooldownSeconds = 120, int $ttlSeconds = 3600): bool
+    {
+        if (empty($this->password_reset_token) || empty($this->password_reset_expires_at)) {
+            return false;
+        }
+        $issuedAt = strtotime($this->password_reset_expires_at) - $ttlSeconds;
+        return (time() - $issuedAt) < $cooldownSeconds;
+    }
+
+    /**
+     * Busca usuário ativo por token válido de redefinição de senha.
+     */
+    public static function findByPasswordResetToken(?string $token): ?self
+    {
+        if (empty($token)) {
+            return null;
+        }
+        $usuario = static::findOne(['password_reset_token' => $token]);
+        if (!$usuario || $usuario->isBlocked() || !$usuario->isPasswordResetTokenValid($token)) {
+            return null;
+        }
+        return $usuario;
+    }
+
+    /**
+     * Limpa o token de redefinição após o uso.
+     */
+    public function removePasswordResetToken(): void
+    {
+        $this->password_reset_token = null;
+        $this->password_reset_expires_at = null;
     }
     
     // ===================================================================

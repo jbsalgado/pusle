@@ -132,7 +132,7 @@ $this->title = $dadosEmpresa['nome_loja'] ?? 'Login';
         <!-- Links -->
         <div style="text-align: center; margin-top: 25px; padding-top: 25px; border-top: 1px solid #e0e0e0;">
             <p style="margin: 0 0 15px 0; color: #666;">
-                <?= Html::a('Esqueci minha senha', ['auth/forgot-password'], ['style' => 'color: #667eea; text-decoration: none;']) ?>
+                <?= Html::a('Esqueci minha senha', array_filter(['auth/forgot-password', 'loja' => $model->loja]), ['style' => 'color: #667eea; text-decoration: none;']) ?>
             </p>
             <?php if (isset($mostrarCadastro) && $mostrarCadastro): ?>
                 <p style="margin: 0; color: #666;">

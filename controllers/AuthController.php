@@ -117,6 +117,78 @@ class AuthController extends Controller
     }
 
     /**
+     * Solicitação de redefinição de senha (envia link por e-mail).
+     * @return string|\yii\web\Response
+     */
+    public function actionForgotPassword()
+    {
+        $model = new \app\models\ForgotPasswordForm();
+        $model->loja = Yii::$app->request->get('loja');
+        $dadosEmpresa = $this->carregarDadosEmpresa();
+
+        if ($model->load(Yii::$app->request->post())) {
+            if ($model->sendEmail($dadosEmpresa['nome_loja'] ?? null)) {
+                Yii::$app->session->setFlash(
+                    'success',
+                    'Se existir uma conta correspondente com e-mail cadastrado, enviamos as instruções para redefinir sua senha.'
+                );
+                $redirectRoute = ['auth/forgot-password'];
+                if (!empty($model->loja)) {
+                    $redirectRoute['loja'] = $model->loja;
+                }
+                return $this->redirect($redirectRoute);
+            }
+            Yii::$app->session->setFlash(
+                'error',
+                'Não foi possível enviar o e-mail de redefinição no momento. Tente novamente ou contate o administrador.'
+            );
+        }
+
+        return $this->render('@app/views/auth/forgot-password', [
+            'model' => $model,
+            'dadosEmpresa' => $dadosEmpresa,
+        ]);
+    }
+
+    /**
+     * Redefinição de senha via token enviado por e-mail.
+     * @param string|null $token
+     * @return string|\yii\web\Response
+     */
+    public function actionResetPassword($token = null)
+    {
+        $loja = Yii::$app->request->get('loja');
+        $dadosEmpresa = $this->carregarDadosEmpresa();
+
+        try {
+            $model = new \app\models\ResetPasswordForm($token);
+        } catch (\yii\base\InvalidArgumentException $e) {
+            return $this->render('@app/views/auth/reset-password', [
+                'model' => null,
+                'dadosEmpresa' => $dadosEmpresa,
+                'tokenInvalido' => true,
+                'loja' => $loja,
+            ]);
+        }
+
+        if ($model->load(Yii::$app->request->post()) && $model->resetPassword()) {
+            Yii::$app->session->setFlash('success', 'Senha redefinida com sucesso! Faça login com sua nova senha.');
+            $loginRoute = ['auth/login'];
+            if (!empty($loja)) {
+                $loginRoute['loja'] = $loja;
+            }
+            return $this->redirect($loginRoute);
+        }
+
+        return $this->render('@app/views/auth/reset-password', [
+            'model' => $model,
+            'dadosEmpresa' => $dadosEmpresa,
+            'tokenInvalido' => false,
+            'loja' => $loja,
+        ]);
+    }
+
+    /**
      * Carrega dados da empresa para exibir no login.
      * Se houver ?loja=<slug> na URL, prioriza os dados daquela loja.
      * @return array
