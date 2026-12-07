@@ -112,7 +112,7 @@ class ApiClient {
 
   static Future<Uri> _resolveUrl(String path, {Map<String, String>? params}) async {
     var serverUrl = await getServerUrl();
-    serverUrl ??= 'https://top-construcoes.catalogo.cloud';
+    serverUrl ??= 'https://topconstrucao.com.br';
     serverUrl = serverUrl.trimRight().replaceAll(RegExp(r'/$'), '');
     final uri = Uri.parse('$serverUrl$path');
     return params != null ? uri.replace(queryParameters: params) : uri;
