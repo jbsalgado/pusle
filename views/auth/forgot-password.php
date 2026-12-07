@@ -1,6 +1,6 @@
 <?php
 /**
- * View: Esqueci minha senha
+ * View: Esqueci minha senha (WhatsApp OTP ou E-mail)
  * Localização: app/views/auth/forgot-password.php
  */
 
@@ -10,11 +10,14 @@ use yii\bootstrap\ActiveForm;
 /* @var $this yii\web\View */
 /* @var $model app\models\ForgotPasswordForm */
 /* @var $dadosEmpresa array */
+/* @var $whatsappDisponivel bool */
 
 $this->title = 'Recuperar Senha - ' . ($dadosEmpresa['nome_loja'] ?? 'Pulse');
 $loginRoute = ['auth/login'];
+$verifyRoute = ['auth/verify-code'];
 if (!empty($model->loja)) {
     $loginRoute['loja'] = $model->loja;
+    $verifyRoute['loja'] = $model->loja;
 }
 ?>
 
@@ -37,7 +40,7 @@ if (!empty($model->loja)) {
                 <?= Html::encode($dadosEmpresa['nome_loja'] ?? 'THAUSZ-PULSE') ?>
             </h1>
             <p style="margin: 0; color: #666; font-size: 15px; text-align: center;">
-                Informe seu CPF ou E-mail cadastrado para receber o link de redefinição de senha.
+                Informe seu CPF ou E-mail cadastrado para receber as instruções de redefinição.
             </p>
         </div>
 
@@ -65,22 +68,38 @@ if (!empty($model->loja)) {
 
         <?= $form->field($model, 'loja')->hiddenInput()->label(false) ?>
 
-        <div style="margin-bottom: 25px;">
+        <div style="margin-bottom: 20px;">
             <?= $form->field($model, 'login')->textInput([
                 'placeholder' => 'Digite seu CPF ou E-mail',
                 'autofocus' => true,
             ])->label('CPF ou E-mail') ?>
         </div>
 
+        <div style="margin-bottom: 25px;">
+            <?= $form->field($model, 'canal')->radioList([
+                'whatsapp' => 'WhatsApp cadastrado (código de 6 dígitos + link)' . (!empty($whatsappDisponivel) ? '' : ' — indisponível no momento'),
+                'email' => 'E-mail cadastrado (link de redefinição)',
+            ], [
+                'item' => function ($index, $label, $name, $checked, $value) {
+                    $checkedAttr = $checked ? 'checked' : '';
+                    return '<label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 8px; cursor: pointer; font-weight: 400; color: #333;">'
+                        . '<input type="radio" name="' . Html::encode($name) . '" value="' . Html::encode($value) . '" ' . $checkedAttr . ' style="width: auto;">'
+                        . '<span>' . Html::encode($label) . '</span>'
+                        . '</label>';
+                },
+            ])->label('Receber código/link por:') ?>
+        </div>
+
         <div style="margin-bottom: 20px;">
-            <?= Html::submitButton('Enviar link de redefinição', [
+            <?= Html::submitButton('Enviar código / link', [
                 'style' => 'width: 100%; padding: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; font-size: 17px; font-weight: bold; cursor: pointer;',
             ]) ?>
         </div>
 
         <?php ActiveForm::end(); ?>
 
-        <div style="text-align: center; margin-top: 25px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+        <div style="text-align: center; margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0; display: flex; flex-direction: column; gap: 10px;">
+            <?= Html::a('Já tenho um código recebido no WhatsApp', $verifyRoute, ['style' => 'color: #28a745; text-decoration: none; font-weight: 600;']) ?>
             <?= Html::a('Voltar para o login', $loginRoute, ['style' => 'color: #667eea; text-decoration: none; font-weight: 500;']) ?>
         </div>
     </div>
@@ -92,11 +111,11 @@ body {
     padding: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
-.auth-login input:focus {
+.auth-login input[type="text"]:focus {
     outline: none;
     border-color: #667eea !important;
 }
-.auth-login .has-error input {
+.auth-login .has-error input[type="text"] {
     border-color: #dc3545 !important;
 }
 </style>

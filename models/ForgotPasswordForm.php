@@ -4,21 +4,27 @@ namespace app\models;
 
 use Yii;
 use yii\base\Model;
+use app\modules\vendas\models\BridgeWhatsappLoja;
+use app\modules\vendas\models\Colaborador;
+use app\modules\vendas\services\BridgeWhatsappService;
 
 /**
- * Formulário de solicitação de redefinição de senha (aceita CPF, E-mail ou username).
+ * Formulário de solicitação de redefinição de senha via WhatsApp (código OTP + link) ou E-mail.
  */
 class ForgotPasswordForm extends Model
 {
     public $login;
     public $loja;
+    public $canal = 'whatsapp';
 
     public function rules()
     {
         return [
-            [['login', 'loja'], 'trim'],
+            [['login', 'loja', 'canal'], 'trim'],
             ['login', 'required', 'message' => 'Informe seu CPF ou E-mail.'],
             [['login', 'loja'], 'string', 'max' => 120],
+            ['canal', 'in', 'range' => ['whatsapp', 'email']],
+            ['canal', 'default', 'value' => 'whatsapp'],
         ];
     }
 
@@ -27,13 +33,132 @@ class ForgotPasswordForm extends Model
         return [
             'login' => 'CPF ou E-mail',
             'loja' => 'Loja',
+            'canal' => 'Como deseja receber?',
         ];
     }
 
     /**
-     * Localiza o usuário, gera o token (respeitando cooldown) e envia o e-mail de redefinição.
-     * Retorna sempre true quando a entrada é válida para não vazar quais contas existem,
-     * mas registra erro em log caso o SMTP falhe.
+     * Verifica se existe ao menos uma conexão Bridge WhatsApp ativa na instância.
+     */
+    public static function hasWhatsappBridgeDisponivel(): bool
+    {
+        return BridgeWhatsappLoja::find()
+            ->where(['status_conexao' => BridgeWhatsappLoja::STATUS_CONNECTED])
+            ->exists();
+    }
+
+    /**
+     * Processa o envio pelo canal escolhido (WhatsApp ou E-mail).
+     * @return array ['success' => bool, 'canal' => string, 'message' => ?string]
+     */
+    public function enviar(?string $nomeEmpresa = null): array
+    {
+        if (!$this->validate()) {
+            return ['success' => false, 'canal' => $this->canal, 'message' => 'Verifique os dados informados.'];
+        }
+
+        if ($this->canal === 'whatsapp') {
+            return $this->enviarWhatsapp($nomeEmpresa);
+        }
+
+        $ok = $this->sendEmail($nomeEmpresa);
+        return [
+            'success' => $ok,
+            'canal' => 'email',
+            'message' => $ok ? null : 'Não foi possível enviar o e-mail de redefinição no momento. Tente via WhatsApp ou contate o administrador.',
+        ];
+    }
+
+    /**
+     * Envia código de 6 dígitos + link de redefinição pelo WhatsApp Bridge da loja.
+     */
+    public function enviarWhatsapp(?string $nomeEmpresa = null): array
+    {
+        $bridgePadrao = BridgeWhatsappLoja::find()
+            ->where(['status_conexao' => BridgeWhatsappLoja::STATUS_CONNECTED])
+            ->orderBy(['ultimo_heartbeat' => SORT_DESC])
+            ->one();
+
+        if (!$bridgePadrao) {
+            return [
+                'success' => false,
+                'canal' => 'whatsapp',
+                'message' => 'O WhatsApp da loja não está conectado no momento. Tente por E-mail ou contate o administrador.',
+            ];
+        }
+
+        $usuario = Usuario::findByLogin($this->login);
+        if (!$usuario || $usuario->isBlocked() || empty($usuario->telefone)) {
+            return ['success' => true, 'canal' => 'whatsapp', 'message' => null];
+        }
+
+        $ttl = 900; // 15 minutos
+        if ($usuario->isRecentlyRequestedPasswordReset(120, $ttl)) {
+            return ['success' => true, 'canal' => 'whatsapp', 'message' => null];
+        }
+
+        // Prioriza a conexão Bridge da própria loja do usuário; se offline, usa a conexão ativa da instância
+        $lojaBridgeUsuarioId = $this->resolverLojaBridgeUsuarioId($usuario);
+        $bridgeLoja = $lojaBridgeUsuarioId
+            ? BridgeWhatsappLoja::findOne([
+                'usuario_id' => $lojaBridgeUsuarioId,
+                'status_conexao' => BridgeWhatsappLoja::STATUS_CONNECTED,
+            ])
+            : null;
+        $bridgeLoja = $bridgeLoja ?: $bridgePadrao;
+
+        $telefone = preg_replace('/\D/', '', (string) $usuario->telefone);
+        if (strlen($telefone) === 10 || strlen($telefone) === 11) {
+            $telefone = '55' . $telefone;
+        }
+        if (strlen($telefone) < 12) {
+            return ['success' => true, 'canal' => 'whatsapp', 'message' => null];
+        }
+
+        $codigo = $usuario->generatePasswordResetOtp($ttl);
+        if (!$usuario->save(false, ['password_reset_token', 'password_reset_code_hash', 'password_reset_expires_at', 'password_reset_attempts'])) {
+            Yii::error('Falha ao salvar OTP de redefinição para usuário ' . $usuario->id, __METHOD__);
+            return ['success' => false, 'canal' => 'whatsapp', 'message' => 'Erro interno ao gerar código. Tente novamente.'];
+        }
+
+        $resetParams = ['auth/reset-password', 'token' => $usuario->password_reset_token];
+        if (!empty($this->loja)) {
+            $resetParams['loja'] = $this->loja;
+        }
+        $resetLink = Yii::$app->urlManager->createAbsoluteUrl($resetParams);
+        $tituloLoja = $nomeEmpresa ?: 'Pulse Gestão';
+
+        $mensagem = "*{$tituloLoja}* - Redefinição de Senha\n\n"
+            . "Olá, *{$usuario->nome}*!\n"
+            . "Seu código de verificação é: *{$codigo}*\n\n"
+            . "Ou acesse diretamente pelo link (válido por 15 minutos):\n"
+            . "{$resetLink}\n\n"
+            . "_Se você não solicitou esta alteração, ignore esta mensagem._";
+
+        $res = BridgeWhatsappService::enfileirarMensagem($bridgeLoja->usuario_id, $telefone, $mensagem);
+        if (empty($res['success'])) {
+            Yii::error('Falha ao enfileirar OTP WhatsApp: ' . ($res['message'] ?? 'erro desconhecido'), __METHOD__);
+            return ['success' => false, 'canal' => 'whatsapp', 'message' => 'Não foi possível enfileirar a mensagem no WhatsApp. Tente novamente.'];
+        }
+
+        return ['success' => true, 'canal' => 'whatsapp', 'message' => null];
+    }
+
+    private function resolverLojaBridgeUsuarioId(Usuario $usuario): ?string
+    {
+        if ($usuario->eh_dono_loja) {
+            return $usuario->id;
+        }
+
+        $colaborador = Colaborador::find()
+            ->where(['prest_usuario_login_id' => $usuario->id, 'ativo' => true])
+            ->one();
+
+        return $colaborador ? $colaborador->usuario_id : null;
+    }
+
+    /**
+     * Envia o link de redefinição por e-mail.
      */
     public function sendEmail(?string $nomeEmpresa = null): bool
     {

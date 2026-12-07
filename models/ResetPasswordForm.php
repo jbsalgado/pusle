@@ -53,6 +53,14 @@ class ResetPasswordForm extends Model
         $usuario->removePasswordResetToken();
         $usuario->generateAuthKey();
 
-        return $usuario->save(false, ['hash_senha', 'password_reset_token', 'password_reset_expires_at', 'auth_key']);
+        return $usuario->save(false, [
+            'hash_senha',
+            'password_reset_token',
+            'password_reset_code_hash',
+            'password_reset_expires_at',
+            'password_reset_attempts',
+            'auth_key',
+        ]);
     }
 }
+

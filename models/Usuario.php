@@ -53,7 +53,9 @@ class Usuario extends \yii\db\ActiveRecord implements IdentityInterface
     public function rules()
     {
         return [
-            [['email', 'auth_key', 'password_reset_token', 'password_reset_expires_at', 'mercadopago_public_key', 'mercadopago_access_token', 'mp_access_token', 'mp_refresh_token', 'mp_public_key', 'mp_user_id', 'mp_token_expiration', 'asaas_api_key', 'blocked_at', 'confirmed_at'], 'default', 'value' => null],
+            [['email', 'auth_key', 'password_reset_token', 'password_reset_expires_at', 'password_reset_code_hash', 'mercadopago_public_key', 'mercadopago_access_token', 'mp_access_token', 'mp_refresh_token', 'mp_public_key', 'mp_user_id', 'mp_token_expiration', 'asaas_api_key', 'blocked_at', 'confirmed_at'], 'default', 'value' => null],
+            [['password_reset_attempts'], 'integer'],
+            [['password_reset_attempts'], 'default', 'value' => 0],
             [['id', 'nome', 'hash_senha', 'cpf', 'telefone', 'username'], 'required'],
             [['id'], 'string'],
             [['data_criacao', 'data_atualizacao', 'blocked_at', 'confirmed_at', 'mp_token_expiration', 'password_reset_expires_at'], 'safe'],
@@ -73,7 +75,7 @@ class Usuario extends \yii\db\ActiveRecord implements IdentityInterface
             [['nome', 'email', 'catalogo_path'], 'string', 'max' => 100],
             [['username'], 'string', 'max' => 50],
             [['username'], 'unique'],
-            [['hash_senha', 'password_reset_token', 'mercadopago_public_key', 'mercadopago_access_token', 'mp_access_token', 'mp_refresh_token', 'mp_public_key', 'mp_user_id', 'asaas_api_key'], 'string', 'max' => 255],
+            [['hash_senha', 'password_reset_token', 'password_reset_code_hash', 'mercadopago_public_key', 'mercadopago_access_token', 'mp_access_token', 'mp_refresh_token', 'mp_public_key', 'mp_user_id', 'asaas_api_key'], 'string', 'max' => 255],
             [['cpf'], 'string', 'max' => 20],
             [['telefone'], 'string', 'max' => 30],
             [['auth_key'], 'string', 'max' => 32],
@@ -576,12 +578,53 @@ class Usuario extends \yii\db\ActiveRecord implements IdentityInterface
     }
 
     /**
-     * Limpa o token de redefinição após o uso.
+     * Gera token temporário e código OTP de 6 dígitos para redefinição (padrão: 15 min).
+     */
+    public function generatePasswordResetOtp(int $ttlSeconds = 900): string
+    {
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $this->password_reset_token = Yii::$app->security->generateRandomString(48) . '_' . time();
+        $this->password_reset_code_hash = Yii::$app->security->generatePasswordHash($code);
+        $this->password_reset_expires_at = date('Y-m-d H:i:s', time() + $ttlSeconds);
+        $this->password_reset_attempts = 0;
+        return $code;
+    }
+
+    /**
+     * Valida código OTP de 6 dígitos com proteção contra força bruta (máx. 5 tentativas).
+     */
+    public function verifyPasswordResetOtp(?string $code): bool
+    {
+        $codeClean = preg_replace('/\D/', '', (string) $code);
+        if (strlen($codeClean) !== 6 || empty($this->password_reset_code_hash) || empty($this->password_reset_expires_at)) {
+            return false;
+        }
+        if (strtotime($this->password_reset_expires_at) < time() || (int) $this->password_reset_attempts >= 5) {
+            return false;
+        }
+        if (Yii::$app->security->validatePassword($codeClean, $this->password_reset_code_hash)) {
+            return true;
+        }
+
+        $this->password_reset_attempts = (int) $this->password_reset_attempts + 1;
+        if ($this->password_reset_attempts >= 5) {
+            $this->removePasswordResetToken();
+            $this->save(false, ['password_reset_token', 'password_reset_code_hash', 'password_reset_expires_at', 'password_reset_attempts']);
+        } else {
+            $this->save(false, ['password_reset_attempts']);
+        }
+        return false;
+    }
+
+    /**
+     * Limpa o token e o código OTP após o uso ou bloqueio por tentativas.
      */
     public function removePasswordResetToken(): void
     {
         $this->password_reset_token = null;
+        $this->password_reset_code_hash = null;
         $this->password_reset_expires_at = null;
+        $this->password_reset_attempts = 0;
     }
     
     // ===================================================================

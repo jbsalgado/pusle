@@ -117,17 +117,33 @@ class AuthController extends Controller
     }
 
     /**
-     * Solicitação de redefinição de senha (envia link por e-mail).
+     * Solicitação de redefinição de senha (via WhatsApp Bridge ou E-mail).
      * @return string|\yii\web\Response
      */
     public function actionForgotPassword()
     {
         $model = new \app\models\ForgotPasswordForm();
         $model->loja = Yii::$app->request->get('loja');
+        $whatsappDisponivel = \app\models\ForgotPasswordForm::hasWhatsappBridgeDisponivel();
+        $model->canal = $whatsappDisponivel ? 'whatsapp' : 'email';
         $dadosEmpresa = $this->carregarDadosEmpresa();
 
         if ($model->load(Yii::$app->request->post())) {
-            if ($model->sendEmail($dadosEmpresa['nome_loja'] ?? null)) {
+            $res = $model->enviar($dadosEmpresa['nome_loja'] ?? null);
+            if (!empty($res['success'])) {
+                if ($res['canal'] === 'whatsapp') {
+                    Yii::$app->session->setFlash('reset_login_prefill', $model->login);
+                    Yii::$app->session->setFlash(
+                        'success',
+                        'Se existir uma conta correspondente com WhatsApp cadastrado, enviamos o código de 6 dígitos e o link de redefinição.'
+                    );
+                    $verifyRoute = ['auth/verify-code'];
+                    if (!empty($model->loja)) {
+                        $verifyRoute['loja'] = $model->loja;
+                    }
+                    return $this->redirect($verifyRoute);
+                }
+
                 Yii::$app->session->setFlash(
                     'success',
                     'Se existir uma conta correspondente com e-mail cadastrado, enviamos as instruções para redefinir sua senha.'
@@ -138,13 +154,44 @@ class AuthController extends Controller
                 }
                 return $this->redirect($redirectRoute);
             }
+
             Yii::$app->session->setFlash(
                 'error',
-                'Não foi possível enviar o e-mail de redefinição no momento. Tente novamente ou contate o administrador.'
+                $res['message'] ?? 'Não foi possível enviar as instruções de redefinição no momento.'
             );
         }
 
         return $this->render('@app/views/auth/forgot-password', [
+            'model' => $model,
+            'dadosEmpresa' => $dadosEmpresa,
+            'whatsappDisponivel' => $whatsappDisponivel,
+        ]);
+    }
+
+    /**
+     * Validação do código OTP de 6 dígitos recebido via WhatsApp e definição de nova senha.
+     * @return string|\yii\web\Response
+     */
+    public function actionVerifyCode()
+    {
+        $model = new \app\models\VerifyResetCodeForm();
+        $model->loja = Yii::$app->request->get('loja');
+        $prefill = Yii::$app->session->getFlash('reset_login_prefill');
+        if (!empty($prefill) && empty($model->login)) {
+            $model->login = $prefill;
+        }
+        $dadosEmpresa = $this->carregarDadosEmpresa();
+
+        if ($model->load(Yii::$app->request->post()) && $model->resetWithCode()) {
+            Yii::$app->session->setFlash('success', 'Senha redefinida com sucesso! Faça login com sua nova senha.');
+            $loginRoute = ['auth/login'];
+            if (!empty($model->loja)) {
+                $loginRoute['loja'] = $model->loja;
+            }
+            return $this->redirect($loginRoute);
+        }
+
+        return $this->render('@app/views/auth/verify-code', [
             'model' => $model,
             'dadosEmpresa' => $dadosEmpresa,
         ]);
