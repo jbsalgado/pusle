@@ -938,12 +938,10 @@ use app\modules\vendas\models\ItemCompra;
                     <input type="hidden" name="ItemCompra[${itemIndex}][produto_id]" class="input-produto-id">
                     <input type="hidden" name="ItemCompra[${itemIndex}][nome_produto_temp]" class="input-nome-produto-temp">
                     <input type="hidden" name="ItemCompra[${itemIndex}][codigo_referencia_temp]" class="input-codigo-referencia-temp">
-                    <input type="hidden" name="ItemCompra[${itemIndex}][preco_venda_sugerido_temp]" class="input-preco-venda-sugerido-temp">
                     <input type="hidden" name="ItemCompra[${itemIndex}][estoque_minimo_temp]" class="input-estoque-minimo-temp">
                     <input type="hidden" name="ItemCompra[${itemIndex}][estoque_maximo_temp]" class="input-estoque-maximo-temp">
                     <input type="hidden" name="ItemCompra[${itemIndex}][ponto_corte_temp]" class="input-ponto-corte-temp">
                     <input type="hidden" name="ItemCompra[${itemIndex}][venda_fracionada_temp]" class="input-venda-fracionada-temp">
-                    <input type="hidden" name="ItemCompra[${itemIndex}][unidade_medida_temp]" class="input-unidade-medida-temp">
 
                     <input type="hidden" name="ItemCompra[${itemIndex}][ncm]" class="input-ncm">
                     <input type="hidden" name="ItemCompra[${itemIndex}][cfop]" class="input-cfop">
@@ -996,12 +994,31 @@ use app\modules\vendas\models\ItemCompra;
                     <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-700 text-sm" placeholder="Ex: 8481.80.19" onchange="this.closest('.item-compra').querySelector('.input-ncm').value = this.value;">
                 </div>
             </div>
-            <div class="mt-2 flex justify-between items-center pt-2 border-t border-gray-100">
-                <div class="preco-sugerido-container hidden">
-                    <span class="text-xs font-medium text-blue-600 uppercase tracking-wider">Sugestão de Venda: </span>
-                    <span class="text-sm font-bold text-blue-700 span-preco-sugerido">R$ 0,00</span>
+            <div class="mt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-3 border-t border-gray-100">
+                <div class="flex flex-wrap items-center gap-3">
+                    <div class="preco-sugerido-container flex items-center gap-1.5">
+                        <label class="text-xs font-medium text-blue-600 uppercase tracking-wider whitespace-nowrap">Sugestão de Venda:</label>
+                        <div class="flex items-center border border-blue-200 rounded-md bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+                            <span class="px-2 py-1 text-xs font-semibold text-blue-700 bg-blue-50 border-r border-blue-200">R$</span>
+                            <input type="text" name="ItemCompra[${itemIndex}][preco_venda_sugerido_temp]" placeholder="0,00" inputmode="decimal" class="input-preco-venda-sugerido-temp w-24 px-2 py-1 text-sm font-bold text-blue-700 focus:outline-none">
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <label class="text-[11px] text-gray-600 font-semibold uppercase">Und:</label>
+                        <select name="ItemCompra[${itemIndex}][unidade_medida_temp]" class="input-unidade-medida-temp px-2 py-1 text-xs font-bold text-blue-700 bg-white border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase">
+                            <option value="UN" selected>UN</option>
+                            <option value="PAR">PAR</option>
+                            <option value="CX">CX</option>
+                            <option value="KG">KG</option>
+                            <option value="MT">MT</option>
+                            <option value="M2">M2</option>
+                            <option value="LT">LT</option>
+                            <option value="PCT">PCT</option>
+                            <option value="SC">SC</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="text-right">
+                <div class="text-right w-full sm:w-auto">
                     <span class="text-sm text-gray-600">Subtotal: </span>
                     <span class="text-base font-semibold text-gray-900 item-subtotal">R$ 0,00</span>
                 </div>
@@ -1196,6 +1213,16 @@ use app\modules\vendas\models\ItemCompra;
 
                             if (p.preco_custo) {
                                 inputPreco.value = formatUnitPrice(parseFloat(p.preco_custo));
+                            }
+                            if (inputPrecoSugeridoTemp && p.preco_venda_sugerido > 0) {
+                                inputPrecoSugeridoTemp.value = formatarBrlMoeda(parseFloat(p.preco_venda_sugerido));
+                            }
+                            if (inputUnidadeMedidaTemp && p.unidade_medida) {
+                                const und = String(p.unidade_medida).trim().toUpperCase();
+                                if (und && !Array.from(inputUnidadeMedidaTemp.options).some(o => o.value === und)) {
+                                    inputUnidadeMedidaTemp.add(new Option(und, und));
+                                }
+                                if (und) inputUnidadeMedidaTemp.value = und;
                             }
                             resultsContainer.classList.add('hidden');
                             atualizarEstadoCategoria();
@@ -1664,10 +1691,20 @@ use app\modules\vendas\models\ItemCompra;
                         if (inputMarca && p.marca) inputMarca.value = p.marca;
                         if (inputCodigoBarras && p.codigo_barras) inputCodigoBarras.value = p.codigo_barras;
 
-                        if (inputPrecoSugeridoTemp) inputPrecoSugeridoTemp.value = p.preco_venda_sugerido;
+                        if (inputPrecoSugeridoTemp) {
+                            inputPrecoSugeridoTemp.value = (p.preco_venda_sugerido > 0)
+                                ? formatarBrlMoeda(parseFloat(p.preco_venda_sugerido))
+                                : '';
+                        }
                         if (inputEstoqueMinTemp) inputEstoqueMinTemp.value = p.estoque_minimo;
                         if (inputPontoCorteTemp) inputPontoCorteTemp.value = p.ponto_corte;
-                        if (inputUnidadeMedidaTemp) inputUnidadeMedidaTemp.value = p.unidade_medida;
+                        if (inputUnidadeMedidaTemp && p.unidade_medida) {
+                            const und = String(p.unidade_medida).trim().toUpperCase();
+                            if (und && !Array.from(inputUnidadeMedidaTemp.options).some(o => o.value === und)) {
+                                inputUnidadeMedidaTemp.add(new Option(und, und));
+                            }
+                            if (und) inputUnidadeMedidaTemp.value = und;
+                        }
 
                         if (spanPrecoSugerido && p.preco_venda_sugerido > 0) {
                             spanPrecoSugerido.textContent = 'R$ ' + formatarBrlMoeda(p.preco_venda_sugerido);

@@ -38,12 +38,10 @@
             <?= $form->field($item, "[$index]nome_produto_temp", ['template' => '{input}', 'enableClientValidation' => false])->hiddenInput(['class' => 'input-nome-produto-temp']) ?>
             <?= $form->field($item, "[$index]codigo_referencia_temp", ['template' => '{input}', 'enableClientValidation' => false])->hiddenInput(['class' => 'input-codigo-referencia-temp']) ?>
 
-            <?= $form->field($item, "[$index]preco_venda_sugerido_temp", ['template' => '{input}'])->hiddenInput(['class' => 'input-preco-venda-sugerido-temp']) ?>
             <?= $form->field($item, "[$index]estoque_minimo_temp", ['template' => '{input}'])->hiddenInput(['class' => 'input-estoque-minimo-temp']) ?>
             <?= $form->field($item, "[$index]estoque_maximo_temp", ['template' => '{input}'])->hiddenInput(['class' => 'input-estoque-maximo-temp']) ?>
             <?= $form->field($item, "[$index]ponto_corte_temp", ['template' => '{input}'])->hiddenInput(['class' => 'input-ponto-corte-temp']) ?>
             <?= $form->field($item, "[$index]venda_fracionada_temp", ['template' => '{input}'])->hiddenInput(['class' => 'input-venda-fracionada-temp']) ?>
-            <?= $form->field($item, "[$index]unidade_medida_temp", ['template' => '{input}'])->hiddenInput(['class' => 'input-unidade-medida-temp']) ?>
 
             <?= $form->field($item, "[$index]ncm", ['template' => '{input}'])->hiddenInput(['class' => 'input-ncm']) ?>
             <?= $form->field($item, "[$index]cfop", ['template' => '{input}'])->hiddenInput(['class' => 'input-cfop']) ?>
@@ -130,13 +128,29 @@
                 onchange="this.closest('.item-compra').querySelector('.input-ncm').value = this.value;">
         </div>
     </div>
-    <div class="mt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 pt-2 border-t border-gray-100">
+    <div class="mt-2 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pt-3 border-t border-gray-100">
         <div class="flex flex-wrap items-center gap-3">
-            <div class="preco-sugerido-container <?= empty($item->preco_venda_sugerido_temp) ? 'hidden' : '' ?> flex items-center gap-1.5">
-                <span class="text-xs font-medium text-blue-600 uppercase tracking-wider">Sugestão de Venda:</span>
-                <span class="text-sm font-bold text-blue-700 span-preco-sugerido">
-                    R$ <?= number_format($item->preco_venda_sugerido_temp ?? 0, 2, ',', '.') ?>
-                </span>
+            <?php
+            $precoSugeridoVal = (!empty($item->preco_venda_sugerido_temp) && (float)$item->preco_venda_sugerido_temp > 0)
+                ? number_format((float)$item->preco_venda_sugerido_temp, 2, ',', '.')
+                : '';
+            $unidadeAtual = strtoupper(trim((string)($item->unidade_medida_temp ?? 'UN'))) ?: 'UN';
+            $unidadesPadrao = ['UN', 'PAR', 'CX', 'KG', 'MT', 'M2', 'LT', 'PCT', 'SC'];
+            if (!in_array($unidadeAtual, $unidadesPadrao, true)) {
+                array_unshift($unidadesPadrao, $unidadeAtual);
+            }
+            ?>
+            <div class="preco-sugerido-container flex items-center gap-1.5">
+                <label class="text-xs font-medium text-blue-600 uppercase tracking-wider whitespace-nowrap">Sugestão de Venda:</label>
+                <div class="flex items-center border border-blue-200 rounded-md bg-white overflow-hidden focus-within:ring-2 focus-within:ring-blue-500">
+                    <span class="px-2 py-1 text-xs font-semibold text-blue-700 bg-blue-50 border-r border-blue-200">R$</span>
+                    <input type="text"
+                        name="ItemCompra[<?= $index ?>][preco_venda_sugerido_temp]"
+                        value="<?= \yii\helpers\Html::encode($precoSugeridoVal) ?>"
+                        placeholder="0,00"
+                        inputmode="decimal"
+                        class="input-preco-venda-sugerido-temp w-24 px-2 py-1 text-sm font-bold text-blue-700 focus:outline-none">
+                </div>
             </div>
             <?php if (!empty($item->custo_unitario_real) && abs((float)$item->custo_unitario_real - (float)$item->preco_unitario) > 0.001): ?>
                 <div class="flex items-center gap-1 bg-amber-50 text-amber-800 px-2 py-0.5 rounded text-xs border border-amber-200" title="Custo real incluindo rateio de impostos e fretes da nota">
@@ -144,8 +158,16 @@
                     <span class="font-bold">R$ <?= number_format($item->custo_unitario_real, 2, ',', '.') ?></span>
                 </div>
             <?php endif; ?>
-            <div class="flex items-center gap-2">
-                <span class="text-[10px] text-gray-500 font-semibold uppercase">Und: <span class="text-blue-600"><?= \yii\helpers\Html::encode($item->unidade_medida_temp ?? 'UN') ?></span></span>
+            <div class="flex items-center gap-1.5">
+                <label class="text-[11px] text-gray-600 font-semibold uppercase">Und:</label>
+                <select name="ItemCompra[<?= $index ?>][unidade_medida_temp]"
+                    class="input-unidade-medida-temp px-2 py-1 text-xs font-bold text-blue-700 bg-white border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent uppercase">
+                    <?php foreach ($unidadesPadrao as $undOpt): ?>
+                        <option value="<?= \yii\helpers\Html::encode($undOpt) ?>" <?= $unidadeAtual === $undOpt ? 'selected' : '' ?>>
+                            <?= \yii\helpers\Html::encode($undOpt) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
                 <?php if ($item->venda_fracionada_temp): ?>
                     <span class="px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded">FRACIONADO</span>
                 <?php endif; ?>

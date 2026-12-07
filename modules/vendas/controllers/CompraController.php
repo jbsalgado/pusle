@@ -157,12 +157,12 @@ class CompraController extends Controller
                 $item->valor_ipi = isset($itemData['valor_ipi']) ? ItemCompra::parseDecimal($itemData['valor_ipi']) : 0;
                 $item->valor_icms_st = isset($itemData['valor_icms_st']) ? ItemCompra::parseDecimal($itemData['valor_icms_st']) : 0;
                 $item->custo_unitario_real = isset($itemData['custo_unitario_real']) ? ItemCompra::parseDecimal($itemData['custo_unitario_real']) : 0;
-                $item->preco_venda_sugerido_temp = isset($itemData['preco_venda_sugerido_temp']) && $itemData['preco_venda_sugerido_temp'] !== '' ? (float)$itemData['preco_venda_sugerido_temp'] : null;
+                $item->preco_venda_sugerido_temp = isset($itemData['preco_venda_sugerido_temp']) && $itemData['preco_venda_sugerido_temp'] !== '' ? ItemCompra::parseDecimal($itemData['preco_venda_sugerido_temp']) : null;
                 $item->estoque_minimo_temp = isset($itemData['estoque_minimo_temp']) && $itemData['estoque_minimo_temp'] !== '' ? (float)$itemData['estoque_minimo_temp'] : null;
                 $item->ponto_corte_temp = isset($itemData['ponto_corte_temp']) && $itemData['ponto_corte_temp'] !== '' ? (float)$itemData['ponto_corte_temp'] : null;
                 $item->estoque_maximo_temp = isset($itemData['estoque_maximo_temp']) && $itemData['estoque_maximo_temp'] !== '' ? (float)$itemData['estoque_maximo_temp'] : null;
                 $item->venda_fracionada_temp = isset($itemData['venda_fracionada_temp']) ? (bool)$itemData['venda_fracionada_temp'] : false;
-                $item->unidade_medida_temp = $itemData['unidade_medida_temp'] ?? 'UN';
+                $item->unidade_medida_temp = !empty($itemData['unidade_medida_temp']) ? strtoupper(trim($itemData['unidade_medida_temp'])) : 'UN';
                 $item->categoria_id = isset($itemData['categoria_id']) && $itemData['categoria_id'] !== '' ? $itemData['categoria_id'] : null;
 
                 $itens[] = $item;
@@ -207,20 +207,12 @@ class CompraController extends Controller
 
                                     if ($produtoDb) {
                                         $item->produto_id = $produtoDb->id;
-                                        $atualizarCamposProd = [];
-                                        if (empty($produtoDb->marca) && !empty($item->marca)) {
-                                            $produtoDb->marca = $item->marca;
-                                            $atualizarCamposProd[] = 'marca';
-                                        }
-                                        if (empty($produtoDb->ncm) && !empty($item->ncm)) {
-                                            $produtoDb->ncm = $item->ncm;
-                                            $atualizarCamposProd[] = 'ncm';
-                                        }
-                                        if (!empty($atualizarCamposProd)) {
-                                            $produtoDb->save(false, $atualizarCamposProd);
-                                        }
                                     }
                                 }
+                            }
+
+                            if (!empty($item->produto_id)) {
+                                $this->sincronizarProdutoExistenteCompra($item, $itemData);
                             }
 
                             // Só tenta auto-cadastro se CONTINUAR vazio e houver dados temp
@@ -242,7 +234,7 @@ class CompraController extends Controller
                                 $novoProduto->estoque_maximo = !empty($itemData['estoque_maximo_temp']) ? ItemCompra::parseDecimal($itemData['estoque_maximo_temp']) : null;
                                 $novoProduto->ponto_corte = !empty($itemData['ponto_corte_temp']) ? ItemCompra::parseDecimal($itemData['ponto_corte_temp']) : 0;
                                 $novoProduto->venda_fracionada = !empty($itemData['venda_fracionada_temp']) ? (bool)$itemData['venda_fracionada_temp'] : false;
-                                $novoProduto->unidade_medida = !empty($itemData['unidade_medida_temp']) ? $itemData['unidade_medida_temp'] : 'UN';
+                                $novoProduto->unidade_medida = !empty($itemData['unidade_medida_temp']) ? strtoupper(trim($itemData['unidade_medida_temp'])) : 'UN';
                                 $novoProduto->estoque_atual = 0;
                                 $novoProduto->ativo = true;
 
@@ -382,12 +374,12 @@ class CompraController extends Controller
                 $item->valor_ipi = isset($itemData['valor_ipi']) ? ItemCompra::parseDecimal($itemData['valor_ipi']) : 0;
                 $item->valor_icms_st = isset($itemData['valor_icms_st']) ? ItemCompra::parseDecimal($itemData['valor_icms_st']) : 0;
                 $item->custo_unitario_real = isset($itemData['custo_unitario_real']) ? ItemCompra::parseDecimal($itemData['custo_unitario_real']) : 0;
-                $item->preco_venda_sugerido_temp = isset($itemData['preco_venda_sugerido_temp']) && $itemData['preco_venda_sugerido_temp'] !== '' ? (float)$itemData['preco_venda_sugerido_temp'] : null;
+                $item->preco_venda_sugerido_temp = isset($itemData['preco_venda_sugerido_temp']) && $itemData['preco_venda_sugerido_temp'] !== '' ? ItemCompra::parseDecimal($itemData['preco_venda_sugerido_temp']) : null;
                 $item->estoque_minimo_temp = isset($itemData['estoque_minimo_temp']) && $itemData['estoque_minimo_temp'] !== '' ? (float)$itemData['estoque_minimo_temp'] : null;
                 $item->ponto_corte_temp = isset($itemData['ponto_corte_temp']) && $itemData['ponto_corte_temp'] !== '' ? (float)$itemData['ponto_corte_temp'] : null;
                 $item->estoque_maximo_temp = isset($itemData['estoque_maximo_temp']) && $itemData['estoque_maximo_temp'] !== '' ? (float)$itemData['estoque_maximo_temp'] : null;
                 $item->venda_fracionada_temp = isset($itemData['venda_fracionada_temp']) ? (bool)$itemData['venda_fracionada_temp'] : false;
-                $item->unidade_medida_temp = $itemData['unidade_medida_temp'] ?? 'UN';
+                $item->unidade_medida_temp = !empty($itemData['unidade_medida_temp']) ? strtoupper(trim($itemData['unidade_medida_temp'])) : 'UN';
                 $item->categoria_id = isset($itemData['categoria_id']) && $itemData['categoria_id'] !== '' ? $itemData['categoria_id'] : null;
 
                 $itens[] = $item;
@@ -435,20 +427,12 @@ class CompraController extends Controller
 
                                     if ($produtoDb) {
                                         $item->produto_id = $produtoDb->id;
-                                        $atualizarCamposProd = [];
-                                        if (empty($produtoDb->marca) && !empty($item->marca)) {
-                                            $produtoDb->marca = $item->marca;
-                                            $atualizarCamposProd[] = 'marca';
-                                        }
-                                        if (empty($produtoDb->ncm) && !empty($item->ncm)) {
-                                            $produtoDb->ncm = $item->ncm;
-                                            $atualizarCamposProd[] = 'ncm';
-                                        }
-                                        if (!empty($atualizarCamposProd)) {
-                                            $produtoDb->save(false, $atualizarCamposProd);
-                                        }
                                     }
                                 }
+                            }
+
+                            if (!empty($item->produto_id)) {
+                                $this->sincronizarProdutoExistenteCompra($item, $itemData);
                             }
 
                             // NOVO: Auto-cadastro de produto se não existir
@@ -470,7 +454,7 @@ class CompraController extends Controller
                                 $novoProduto->estoque_maximo = !empty($itemData['estoque_maximo_temp']) ? ItemCompra::parseDecimal($itemData['estoque_maximo_temp']) : null;
                                 $novoProduto->ponto_corte = !empty($itemData['ponto_corte_temp']) ? ItemCompra::parseDecimal($itemData['ponto_corte_temp']) : 0;
                                 $novoProduto->venda_fracionada = !empty($itemData['venda_fracionada_temp']) ? (bool)$itemData['venda_fracionada_temp'] : false;
-                                $novoProduto->unidade_medida = !empty($itemData['unidade_medida_temp']) ? $itemData['unidade_medida_temp'] : 'UN';
+                                $novoProduto->unidade_medida = !empty($itemData['unidade_medida_temp']) ? strtoupper(trim($itemData['unidade_medida_temp'])) : 'UN';
                                 $novoProduto->estoque_atual = 0; // Acrescido ao concluir a nota
                                 $novoProduto->ativo = true;
 
@@ -1340,6 +1324,48 @@ class CompraController extends Controller
                 'ponto_corte' => (float)$produto->ponto_corte,
             ]
         ];
+    }
+
+    /**
+     * Atualiza marca, NCM, sugestão de venda e unidade de um produto existente a partir dos dados editados na compra.
+     */
+    protected function sincronizarProdutoExistenteCompra(ItemCompra $item, array $itemData): void
+    {
+        $produtoDb = Produto::findOne([
+            'id' => $item->produto_id,
+            'usuario_id' => \app\components\TenantHelper::getId(),
+        ]);
+        if (!$produtoDb) {
+            return;
+        }
+
+        $atualizarCamposProd = [];
+        if (empty($produtoDb->marca) && !empty($item->marca)) {
+            $produtoDb->marca = $item->marca;
+            $atualizarCamposProd[] = 'marca';
+        }
+        if (empty($produtoDb->ncm) && !empty($item->ncm)) {
+            $produtoDb->ncm = $item->ncm;
+            $atualizarCamposProd[] = 'ncm';
+        }
+        if (!empty($itemData['preco_venda_sugerido_temp'])) {
+            $precoSugerido = ItemCompra::parseDecimal($itemData['preco_venda_sugerido_temp']);
+            if ($precoSugerido > 0 && abs((float)$produtoDb->preco_venda_sugerido - $precoSugerido) > 0.001) {
+                $produtoDb->preco_venda_sugerido = $precoSugerido;
+                $atualizarCamposProd[] = 'preco_venda_sugerido';
+            }
+        }
+        if (!empty($itemData['unidade_medida_temp'])) {
+            $unidade = strtoupper(trim($itemData['unidade_medida_temp']));
+            if ($unidade !== '' && strtoupper((string)$produtoDb->unidade_medida) !== $unidade) {
+                $produtoDb->unidade_medida = $unidade;
+                $atualizarCamposProd[] = 'unidade_medida';
+            }
+        }
+
+        if (!empty($atualizarCamposProd)) {
+            $produtoDb->save(false, $atualizarCamposProd);
+        }
     }
 
     /**
