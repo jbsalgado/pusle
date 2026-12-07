@@ -15,10 +15,13 @@ const getLojaSlugOrId = () => {
     const qLoja = params.get('loja') || params.get('slug') || params.get('id');
     if (qLoja) return qLoja;
 
-    // 2. Subdomínio (ignora 'www', 'localhost', IPs)
+    // 2. Subdomínio (ignora 'www', 'localhost', IPs e domínios raiz .com.br / .net.br / .org.br / .app.br)
     const hostname = window.location.hostname;
     const hostParts = hostname.split('.');
-    if (hostParts.length > 2 && !['www', 'localhost', '127'].includes(hostParts[0])) {
+    const isBrSecondLevel = hostParts.length === 3
+        && hostParts[2] === 'br'
+        && ['com', 'net', 'org', 'gov', 'edu', 'app', 'ind', 'log'].includes(hostParts[1]);
+    if (hostParts.length > 2 && !isBrSecondLevel && !['www', 'localhost', '127'].includes(hostParts[0])) {
         return hostParts[0];
     }
 
