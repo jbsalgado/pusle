@@ -344,6 +344,9 @@
             autocapitalize="off"
             autocorrect="off"
             spellcheck="false"
+            readonly
+            onfocus="this.removeAttribute('readonly')"
+            ontouchstart="this.removeAttribute('readonly')"
             data-lpignore="true"
             data-form-type="other"
             data-1p-ignore="true"
@@ -1717,7 +1720,7 @@
     <script type="module" src="js/imagePlaceholder.js"></script>
     <script type="module" src="js/utils.js?v=20260916_v6"></script>
     <!-- JavaScript Principal -->
-    <script type="module" src="js/app.js?v=20261207_v2"></script>
+    <script type="module" src="js/app.js?v=20261207_v3"></script>
     <script src="https://sdk.mercadopago.com/js/v2"></script>
     <!-- Profiling Antifraude e Device Fingerprint Mercado Pago (3DS 2.0) -->
     <script src="https://www.mercadopago.com/v2/security.js" view="checkout" output="mpDeviceId"></script>

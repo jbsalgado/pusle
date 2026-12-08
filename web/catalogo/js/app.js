@@ -129,6 +129,13 @@ async function init() {
         // 4️⃣ Carregar carrinho salvo
         await carregarCarrinhoInicial();
         
+        // 5️⃣ Limpa eventual autofill do navegador na barra de pesquisa antes de carregar produtos
+        const inputBuscaInit = document.getElementById('busca-produto');
+        const urlParamsInit = new URLSearchParams(window.location.search);
+        if (inputBuscaInit && !urlParamsInit.get('q') && !urlParamsInit.get('busca')) {
+            inputBuscaInit.value = '';
+        }
+
         // 5️⃣ Carregar produtos
         await carregarProdutos();
         

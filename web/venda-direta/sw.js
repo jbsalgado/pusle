@@ -87,7 +87,7 @@ const API_PRODUTO_URL = `${URL_API}/api/produto?usuario_id=${ID_USUARIO_LOJA}`;
 const API_PEDIDO_URL = `${URL_API}/api/pedido`;
 
 // 🔥 ATUALIZAÇÃO: Versão v29 - Corrige registro SW e cache-buster app.js
-const CACHE_NAME = 'venda-direta-cache-v29'; 
+const CACHE_NAME = 'venda-direta-cache-v30'; 
 
 const APP_SHELL_FILES = [
     `${SW_DIR}/`,
