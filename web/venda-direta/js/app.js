@@ -28,6 +28,7 @@ let clienteAtual = null; // Cliente para vendas parceladas
 let categoriaSelecionada = 'todos'; // Categoria atual (todos = null na API)
 let marcaSelecionada = ''; // Marca atual de busca (parcial)
 let orcamentoIdAtual = null; // ✅ NOVO: Armazena ID do orçamento carregado
+let modoVisualizacao = localStorage.getItem('venda_direta_view_mode') || 'cards'; // 'cards' | 'lista'
 
 // Cache de páginas já carregadas (melhora performance)
 const cacheProdutos = new Map();
@@ -1276,16 +1277,14 @@ window.trocarFoto = function(btn, direcao, event) {
 };
 
 /**
- * Renderiza o espaço da foto com suporte a slideshow se houver múltiplas fotos
+ * Retorna array de fotos e URL principal resolvida para o produto (reutilizado em Cards e Lista).
  */
-function renderizarEspacoFoto(produto) {
+function obterFotosEUrlProduto(produto) {
     let fotos = produto.fotos || [];
 
-    // ✅ BUBBLE-UP: Se o produto pai não tem fotos, coleta fotos de todas as variações (grade)
     if (fotos.length === 0 && produto.variacoes && produto.variacoes.length > 0) {
         fotos = produto.variacoes.reduce((acc, v) => {
             if (v.fotos && v.fotos.length > 0) {
-                // Adiciona fotos da variação ao array, evitando duplicatas por arquivo_path
                 v.fotos.forEach(f => {
                     if (!acc.some(existente => existente.arquivo_path === f.arquivo_path)) {
                         acc.push(f);
@@ -1297,12 +1296,20 @@ function renderizarEspacoFoto(produto) {
     }
 
     let urlImagemPadrao = 'https://dummyimage.com/300x200/cccccc/ffffff.png&text=Sem+Imagem';
-    
     if (fotos.length > 0 && fotos[0].arquivo_path) {
         const arquivoPath = fotos[0].arquivo_path.replace(/^\//, '');
         const baseUrl = CONFIG.URL_BASE_WEB.replace(/\/$/, '');
         urlImagemPadrao = `${baseUrl}/${arquivoPath}`;
     }
+
+    return { fotos, urlImagemPadrao };
+}
+
+/**
+ * Renderiza o espaço da foto com suporte a slideshow se houver múltiplas fotos
+ */
+function renderizarEspacoFoto(produto) {
+    const { fotos, urlImagemPadrao } = obterFotosEUrlProduto(produto);
 
     if (fotos.length <= 1) {
         const urlParaModal = urlImagemPadrao.replace(/'/g, "\\'");
@@ -1407,11 +1414,122 @@ function renderizarPreviaGrade(produto) {
     return html;
 }
 
+function atualizarBotoesModoVisualizacao() {
+    const btnCards = document.getElementById('btn-view-cards');
+    const btnLista = document.getElementById('btn-view-lista');
+    if (!btnCards || !btnLista) return;
+
+    const ativo = 'bg-brand-600 text-white';
+    const inativo = 'text-gray-600 hover:text-gray-800 bg-transparent';
+
+    btnCards.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${modoVisualizacao === 'cards' ? ativo : inativo}`;
+    btnLista.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${modoVisualizacao === 'lista' ? ativo : inativo}`;
+}
+
+window.alternarModoVisualizacao = function(modo) {
+    modoVisualizacao = modo === 'lista' ? 'lista' : 'cards';
+    localStorage.setItem('venda_direta_view_mode', modoVisualizacao);
+    atualizarBotoesModoVisualizacao();
+    renderizarProdutos(produtosFiltrados);
+    if (typeof atualizarBadgesProdutosNoCarrinho === 'function') {
+        atualizarBadgesProdutosNoCarrinho();
+    }
+};
+
+function renderizarTabelaProdutos(listaProdutos) {
+    const linhas = listaProdutos.map(produto => {
+        const { fotos, urlImagemPadrao } = obterFotosEUrlProduto(produto);
+        const fotosJson = JSON.stringify(fotos).replace(/'/g, "&apos;");
+        const precoExibido = produto.preco_final || produto.preco_venda_sugerido;
+        const emPromocao = produto.em_promocao || false;
+        const precoOriginal = emPromocao ? produto.preco_venda_sugerido : null;
+        const estoqueNum = parseFloat(produto.estoque_atual || 0);
+        const unidade = produto.unidade_medida || 'UN';
+        const categoria = produto.categoria_nome || (produto.categoria && produto.categoria.nome) || '-';
+
+        const acaoBtn = produto.possui_grade
+            ? `<button onclick="abrirModalVariacoes('${produto.id}')" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-1.5 px-3 rounded-lg text-xs transition-colors whitespace-nowrap">🏷️ Opções</button>`
+            : (estoqueNum <= 0
+                ? `<button disabled class="bg-gray-200 text-gray-400 font-semibold py-1.5 px-3 rounded-lg text-xs cursor-not-allowed whitespace-nowrap" title="Produto sem estoque">🚫 Sem estoque</button>`
+                : `<button onclick="abrirModalQuantidade('${produto.id}')" class="bg-brand-600 hover:bg-brand-700 text-white font-semibold py-1.5 px-3 rounded-lg text-xs transition-colors whitespace-nowrap">🛒 Adicionar</button>`);
+
+        return `
+        <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors" data-produto-card="${produto.id}">
+            <td class="p-3 w-16">
+                <div class="w-12 h-12 rounded-lg bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center cursor-zoom-in shrink-0"
+                     onclick="abrirGaleria(0, '${fotosJson}')">
+                    <img src="${urlImagemPadrao}"
+                         alt="${produto.nome}"
+                         class="w-full h-full object-cover"
+                         onerror="this.src='https://dummyimage.com/100x100/cccccc/ffffff.png&text=Sem+Foto'">
+                </div>
+            </td>
+            <td class="p-3 min-w-[240px]">
+                <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                    <span class="font-bold text-sm text-gray-800">${produto.nome}</span>
+                    <span class="badge-no-carrinho hidden bg-green-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">✓ No Carrinho</span>
+                    ${emPromocao ? '<span class="bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">PROMOÇÃO</span>' : ''}
+                    ${produto.com_nota ? '<span class="px-1 rounded text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200" title="Última compra com Nota Fiscal">NF</span>' : ''}
+                    ${produto.possui_grade ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700">GRADE</span>' : ''}
+                    ${produto.venda_fracionada ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700">FRAC.</span>' : ''}
+                </div>
+            </td>
+            <td class="p-3 text-xs font-mono text-gray-600 whitespace-nowrap">${produto.codigo_barras || '-'}</td>
+            <td class="p-3 text-xs font-mono text-gray-600 whitespace-nowrap">${produto.codigo_referencia || '-'}</td>
+            <td class="p-3 text-xs font-semibold text-gray-700 uppercase whitespace-nowrap">${produto.marca || '-'}</td>
+            <td class="p-3 text-xs text-gray-600 whitespace-nowrap">${categoria}</td>
+            <td class="p-3 text-xs font-bold text-gray-700 text-center whitespace-nowrap">${unidade}</td>
+            <td class="p-3 whitespace-nowrap text-right">
+                ${emPromocao && precoOriginal ? `
+                    <div class="text-[10px] text-gray-400 line-through">${formatarMoeda(precoOriginal)}</div>
+                    <div class="text-sm font-bold text-red-600">${formatarMoeda(precoExibido)}</div>
+                ` : `
+                    <div class="text-sm font-bold text-brand-600">${formatarMoeda(precoExibido)}</div>
+                `}
+            </td>
+            <td class="p-3 text-xs font-semibold whitespace-nowrap text-center ${estoqueNum > 0 ? 'text-green-600' : 'text-red-600'}">
+                ${estoqueNum > 0 ? formatarQuantidade(produto.estoque_atual, produto.venda_fracionada) : '0'}
+            </td>
+            <td class="p-3 text-right whitespace-nowrap">${acaoBtn}</td>
+        </tr>`;
+    }).join('');
+
+    return `
+    <div class="bg-white rounded-lg shadow-lg border border-gray-200 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="min-w-[1050px] w-full text-left border-collapse">
+                <thead class="bg-gray-100 text-gray-700 text-[11px] font-bold uppercase tracking-wider border-b border-gray-200">
+                    <tr>
+                        <th class="p-3">Foto</th>
+                        <th class="p-3">Produto</th>
+                        <th class="p-3">Cód. Barras</th>
+                        <th class="p-3">Referência</th>
+                        <th class="p-3">Marca</th>
+                        <th class="p-3">Grupo</th>
+                        <th class="p-3 text-center">Und.</th>
+                        <th class="p-3 text-right">Preço</th>
+                        <th class="p-3 text-center">Estoque</th>
+                        <th class="p-3 text-right">Ação</th>
+                    </tr>
+                </thead>
+                <tbody>${linhas}</tbody>
+            </table>
+        </div>
+    </div>`;
+}
+
 function renderizarProdutos(listaProdutos) {
     const container = document.getElementById('catalogo-produtos');
     if (!container) {
         console.error('[App] ❌ Container de produtos não encontrado');
         return;
+    }
+
+    atualizarBotoesModoVisualizacao();
+    if (modoVisualizacao === 'lista') {
+        container.className = 'block w-full';
+    } else {
+        container.className = 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
     }
     
     console.log('[App] 🎨 Renderizando produtos:', {
@@ -1436,6 +1554,11 @@ function renderizarProdutos(listaProdutos) {
         return;
     }
     
+    if (modoVisualizacao === 'lista') {
+        container.innerHTML = renderizarTabelaProdutos(listaProdutos);
+        return;
+    }
+
     container.innerHTML = listaProdutos.map(produto => {
         // ✅ CORREÇÃO: Usar preço promocional se disponível
         const precoExibido = produto.preco_final || produto.preco_venda_sugerido;

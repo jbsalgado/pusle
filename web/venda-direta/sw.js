@@ -86,8 +86,8 @@ const ID_USUARIO_LOJA = getLojaId();
 const API_PRODUTO_URL = `${URL_API}/api/produto?usuario_id=${ID_USUARIO_LOJA}`;
 const API_PEDIDO_URL = `${URL_API}/api/pedido`;
 
-// 🔥 ATUALIZAÇÃO: Versão v27 - Network First para HTML/JS/CSS em qualquer domínio
-const CACHE_NAME = 'venda-direta-cache-v27'; 
+// 🔥 ATUALIZAÇÃO: Versão v28 - Visão Cards e Lista (Grid com scroll horizontal)
+const CACHE_NAME = 'venda-direta-cache-v28'; 
 
 const APP_SHELL_FILES = [
     `${SW_DIR}/`,

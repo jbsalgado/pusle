@@ -414,8 +414,35 @@
           </select>
         </div>
       </div>
-      <!-- Botão Limpar Filtros -->
-      <div class="flex justify-end mb-4">
+      <!-- Alternância de Visualização e Botão Limpar Filtros -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="inline-flex rounded-lg border border-gray-300 bg-white p-0.5 shadow-sm" role="group" aria-label="Modo de visualização">
+          <button
+            type="button"
+            id="btn-view-cards"
+            onclick="window.alternarModoVisualizacao('cards')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors bg-brand-600 text-white"
+            title="Visualização em Cards"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+            </svg>
+            Cards
+          </button>
+          <button
+            type="button"
+            id="btn-view-lista"
+            onclick="window.alternarModoVisualizacao('lista')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors text-gray-600 hover:text-gray-800"
+            title="Visualização em Lista / Tabela com todos os campos"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+            </svg>
+            Lista
+          </button>
+        </div>
+
         <button
           onclick="window.limparTodosFiltros()"
           class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-600 hover:text-gray-800 rounded-lg text-xs font-semibold transition-colors shadow-sm"
