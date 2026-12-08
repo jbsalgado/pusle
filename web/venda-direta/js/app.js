@@ -243,7 +243,8 @@ async function registrarServiceWorker() {
                 window.location.reload();
             });
 
-            const registration = await navigator.serviceWorker.register(`${CONFIG.URL_BASE_WEB}/venda-direta/sw.js`, {
+            const swBase = CONFIG.URL_BASE_WEB === '/' ? '' : CONFIG.URL_BASE_WEB.replace(/\/$/, '');
+            const registration = await navigator.serviceWorker.register(`${swBase}/venda-direta/sw.js`, {
                 updateViaCache: 'none'
             });
             registration.update().catch(() => {});
