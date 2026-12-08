@@ -118,7 +118,7 @@ const API_PRODUTO_URL = `${URL_API}/api/produto?usuario_id=${ID_USUARIO_LOJA}`;
 const API_PEDIDO_URL = `${URL_API}/api/pedido`;
 
 // ✅ AJUSTE: v27 - Escopo dinâmico e Network First com no-cache
-const CACHE_NAME = 'catalogo-cache-v29'; 
+const CACHE_NAME = 'catalogo-cache-v30'; 
 
 const APP_SHELL_FILES = [
     `${SW_DIR}/`,

@@ -15,8 +15,13 @@ const getLojaSlugOrId = () => {
     const qLoja = params.get('loja') || params.get('slug') || params.get('id');
     if (qLoja) return qLoja;
 
-    // 2. Subdomínio (ignora 'www', 'localhost', IPs e domínios raiz .com.br / .net.br / .org.br / .app.br)
-    const hostname = window.location.hostname;
+    // 2. Domínios exclusivos (loja única) -> slug padrão 'catalogo'
+    const hostname = window.location.hostname.toLowerCase();
+    if (['topconstrucao.com.br', 'www.topconstrucao.com.br', 'top-construcoes.catalogo.cloud'].includes(hostname)) {
+        return 'catalogo';
+    }
+
+    // 3. Subdomínio (ignora 'www', 'localhost', IPs e domínios raiz .com.br / .net.br / .org.br / .app.br)
     const hostParts = hostname.split('.');
     const isBrSecondLevel = hostParts.length === 3
         && hostParts[2] === 'br'
