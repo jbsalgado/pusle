@@ -220,7 +220,9 @@ class CompraController extends Controller
                                 $novoProduto = new Produto();
                                 $novoProduto->usuario_id = \app\components\TenantHelper::getId();
                                 $novoProduto->nome = $itemData['nome_produto_temp'];
-                                $novoProduto->categoria_id = !empty($itemData['categoria_id']) ? $itemData['categoria_id'] : null;
+                                $novoProduto->categoria_id = !empty($itemData['categoria_id'])
+                                    ? $itemData['categoria_id']
+                                    : $this->obterCategoriaPadraoTenant(\app\components\TenantHelper::getId());
                                 $novoProduto->codigo_barras = !empty($itemData['codigo_barras']) ? $itemData['codigo_barras'] : null;
                                 $novoProduto->marca = !empty($itemData['marca']) ? trim($itemData['marca']) : null;
                                 $novoProduto->ncm = !empty($itemData['ncm']) ? trim($itemData['ncm']) : null;
@@ -440,7 +442,9 @@ class CompraController extends Controller
                                 $novoProduto = new Produto();
                                 $novoProduto->usuario_id = \app\components\TenantHelper::getId();
                                 $novoProduto->nome = $itemData['nome_produto_temp'];
-                                $novoProduto->categoria_id = !empty($itemData['categoria_id']) ? $itemData['categoria_id'] : null;
+                                $novoProduto->categoria_id = !empty($itemData['categoria_id'])
+                                    ? $itemData['categoria_id']
+                                    : $this->obterCategoriaPadraoTenant(\app\components\TenantHelper::getId());
                                 $novoProduto->codigo_barras = !empty($itemData['codigo_barras']) ? $itemData['codigo_barras'] : null;
                                 $novoProduto->marca = !empty($itemData['marca']) ? trim($itemData['marca']) : null;
                                 $novoProduto->ncm = !empty($itemData['ncm']) ? trim($itemData['ncm']) : null;
@@ -1324,6 +1328,38 @@ class CompraController extends Controller
                 'ponto_corte' => (float)$produto->ponto_corte,
             ]
         ];
+    }
+
+    /**
+     * Retorna uma categoria ativa padrão para o tenant (ou cria "Geral" se não houver nenhuma).
+     */
+    protected function obterCategoriaPadraoTenant(string $tenantId): string
+    {
+        $padrao = Categoria::find()
+            ->where(['usuario_id' => $tenantId, 'ativo' => true])
+            ->andWhere(['IN', new \yii\db\Expression('LOWER(TRIM(nome))'), ['geral', 'diversos', 'sem categoria']])
+            ->one();
+
+        if (!$padrao) {
+            $padrao = Categoria::find()
+                ->where(['usuario_id' => $tenantId, 'ativo' => true])
+                ->orderBy(['nome' => SORT_ASC])
+                ->one();
+        }
+
+        if ($padrao) {
+            return (string)$padrao->id;
+        }
+
+        $nova = new Categoria();
+        $nova->usuario_id = $tenantId;
+        $nova->nome = 'Geral';
+        $nova->ativo = true;
+        if ($nova->save()) {
+            return (string)$nova->id;
+        }
+
+        throw new \Exception('Não foi possível definir uma categoria padrão para o produto.');
     }
 
     /**

@@ -294,19 +294,34 @@ use app\modules\vendas\models\ItemCompra;
 
     <!-- Itens da Compra -->
     <div class="border-b border-gray-200 pb-6">
-        <div class="flex justify-between items-center mb-4">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
             <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center">
                 <svg class="w-5 h-5 sm:w-6 sm:h-6 mr-2 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                 </svg>
                 Itens da Compra
             </h2>
-            <button type="button" id="btn-adicionar-item" class="btn-adicionar-item-trigger px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition duration-300 text-sm">
-                <svg class="w-5 h-5 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                </svg>
-                Adicionar Item
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <?php if (!empty($categorias)): ?>
+                    <div class="flex items-center gap-1.5 bg-gray-50 border border-gray-200 rounded-lg px-2.5 py-1.5">
+                        <select id="bulk-categoria-itens" class="text-xs border-gray-300 rounded px-2 py-1 bg-white text-gray-700 focus:ring-blue-500">
+                            <option value="">Categoria em lote...</option>
+                            <?php foreach ($categorias as $catId => $catNome): ?>
+                                <option value="<?= \yii\helpers\Html::encode($catId) ?>"><?= \yii\helpers\Html::encode($catNome) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="button" id="btn-aplicar-categoria-lote" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded transition">
+                            Aplicar aos sem categoria
+                        </button>
+                    </div>
+                <?php endif; ?>
+                <button type="button" id="btn-adicionar-item" class="btn-adicionar-item-trigger px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-lg transition duration-300 text-sm">
+                    <svg class="w-5 h-5 inline-block mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Adicionar Item
+                </button>
+            </div>
         </div>
 
         <div id="itens-container" class="space-y-4">
@@ -1058,6 +1073,25 @@ use app\modules\vendas\models\ItemCompra;
                 adicionarNovoItemCompra(true);
             });
         });
+
+        // Aplicar categoria em lote para itens novos/sem categoria
+        const btnAplicarCatLote = document.getElementById('btn-aplicar-categoria-lote');
+        const selectCatLote = document.getElementById('bulk-categoria-itens');
+        if (btnAplicarCatLote && selectCatLote) {
+            btnAplicarCatLote.addEventListener('click', function() {
+                const catId = selectCatLote.value;
+                if (!catId) return;
+                const catNome = selectCatLote.options[selectCatLote.selectedIndex]?.text || '';
+                document.querySelectorAll('#itens-container .item-compra').forEach(itemEl => {
+                    const idInput = itemEl.querySelector('.input-categoria-id');
+                    const searchInput = itemEl.querySelector('.input-search-categoria');
+                    if (idInput && !idInput.value && searchInput && !searchInput.readOnly) {
+                        idInput.value = catId;
+                        searchInput.value = catNome;
+                    }
+                });
+            });
+        }
 
         // Remove item
         document.addEventListener('click', function(e) {
