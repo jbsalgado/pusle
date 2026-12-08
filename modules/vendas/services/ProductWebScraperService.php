@@ -105,7 +105,16 @@ class ProductWebScraperService
             }
         }
 
-        // 3. Busca de Imagens na Web Geral (DuckDuckGo / Bing Scraper)
+        // 3. Busca de Imagens na Web Geral (Bing Images como motor principal + fallback DuckDuckGo/Wikimedia)
+        if (count($fotos) < $maxFotos) {
+            $fotosBing = $this->buscarImagensBing($termoBusca, $maxFotos - count($fotos));
+            foreach ($fotosBing as $fb) {
+                if (!in_array($fb, $fotos)) {
+                    $fotos[] = $fb;
+                }
+            }
+        }
+
         if (count($fotos) < $maxFotos) {
             $fotosWeb = $this->buscarImagensDuckDuckGo($termoBusca, $maxFotos - count($fotos));
             foreach ($fotosWeb as $fw) {
@@ -212,12 +221,48 @@ class ProductWebScraperService
     }
 
     /**
-     * Busca imagens via motor DuckDuckGo Images
+     * Busca imagens via Bing Images (pt-BR), resiliente em IPs de datacenter/VPS.
+     */
+    public function buscarImagensBing($query, $limit = 6)
+    {
+        $imagens = [];
+        $count = max(8, min((int)$limit * 3, 24));
+        $url = "https://www.bing.com/images/async?q=" . urlencode(trim($query)) . "&first=1&count={$count}&adlt=moderate&mkt=pt-BR";
+        $html = self::executarCurl($url, false, 10);
+        if (!$html) {
+            return [];
+        }
+
+        if (preg_match_all('/m="([^"]+)"/', $html, $matches)) {
+            foreach ($matches[1] as $rawJson) {
+                $decoded = html_entity_decode($rawJson, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $meta = json_decode($decoded, true);
+                $imgUrl = $meta['murl'] ?? null;
+                if (!$imgUrl || !filter_var($imgUrl, FILTER_VALIDATE_URL)) {
+                    continue;
+                }
+                if (preg_match('/\.(svg|ico)(\?|$)/i', $imgUrl) || stripos($imgUrl, 'favicon') !== false) {
+                    continue;
+                }
+                if (!in_array($imgUrl, $imagens, true)) {
+                    $imagens[] = $imgUrl;
+                    if (count($imagens) >= $limit) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return $imagens;
+    }
+
+    /**
+     * Busca imagens via motor DuckDuckGo Images (fallback)
      */
     public function buscarImagensDuckDuckGo($query, $limit = 6)
     {
         $imagens = [];
-        $queryFormatada = $query . ' produto embalagem';
+        $queryFormatada = trim($query);
 
         // 1. Obtém o token vqd do DuckDuckGo
         $urlInit = "https://duckduckgo.com/?q=" . urlencode($queryFormatada);
@@ -294,6 +339,21 @@ class ProductWebScraperService
                 $res = json_decode($jsonVideos, true);
                 if (!empty($res['results']) && is_array($res['results'])) {
                     foreach ($res['results'] as $r) {
+                        $titulo = (string)($r['title'] ?? '');
+                        $palavras = array_filter(preg_split('/\s+/', mb_strtolower($termo, 'UTF-8')), function ($w) {
+                            return mb_strlen($w, 'UTF-8') >= 3;
+                        });
+                        $relevante = empty($palavras);
+                        foreach ($palavras as $p) {
+                            if (mb_stripos($titulo, $p, 0, 'UTF-8') !== false) {
+                                $relevante = true;
+                                break;
+                            }
+                        }
+                        if (!$relevante) {
+                            continue;
+                        }
+
                         $videoUrl = null;
                         $embedUrl = null;
                         $thumbnail = $r['images']['large'] ?? ($r['images']['medium'] ?? '');

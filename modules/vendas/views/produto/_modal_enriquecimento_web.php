@@ -739,7 +739,7 @@ $categoriasLoja = Categoria::find()
                 }).then(r => r.json());
 
                 if (resBusca.success && resBusca.fotos && resBusca.fotos.length > 0) {
-                    await fetch('<?= Url::to(['/vendas/produto-enriquecimento/aplicar-enriquecimento']) ?>', {
+                    const resAplica = await fetch('<?= Url::to(['/vendas/produto-enriquecimento/aplicar-enriquecimento']) ?>', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -748,7 +748,7 @@ $categoriasLoja = Categoria::find()
                         },
                         body: JSON.stringify({
                             produto_id: p.id,
-                            fotos: resBusca.fotos.slice(0, 3),
+                            fotos: resBusca.fotos.slice(0, 4),
                             videos: (resBusca.videos && resBusca.videos.length > 0) ? [resBusca.videos[0]] : [],
                             atualizar_nome: false,
                             atualizar_marca: Boolean(resBusca.dados?.marca && !p.marca),
@@ -757,8 +757,10 @@ $categoriasLoja = Categoria::find()
                             novo_ean: resBusca.dados?.ean || '',
                             '<?= Yii::$app->request->csrfParam ?>': '<?= Yii::$app->request->csrfToken ?>'
                         })
-                    });
-                    sucessos++;
+                    }).then(r => r.json());
+                    if (resAplica && resAplica.success && ((resAplica.fotos_salvas || 0) > 0 || (resAplica.videos_salvos || 0) > 0)) {
+                        sucessos++;
+                    }
                 }
             } catch (e) {
                 console.error('Erro no item:', p.nome, e);
