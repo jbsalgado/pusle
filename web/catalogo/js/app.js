@@ -62,6 +62,7 @@ window.calcularTotalPecas = calcularTotalPecas;
 
 let produtos = [];
 let produtosFiltrados = []; // Produtos filtrados pela busca
+let modoVisualizacao = localStorage.getItem('catalogo_view_mode') || 'cards'; // 'cards' | 'lista'
 let clienteAtual = null;
 let colaboradorAtual = null;
 let formasPagamento = [];
@@ -756,7 +757,8 @@ window.aplicarAparenciaDinamica = aplicarAparenciaDinamica;
 async function registrarServiceWorker() {
     if ('serviceWorker' in navigator) {
         try {
-            const registration = await navigator.serviceWorker.register(`${CONFIG.URL_BASE_WEB}/catalogo/sw.js`);
+            const swBase = CONFIG.URL_BASE_WEB === '/' ? '' : (CONFIG.URL_BASE_WEB || '').replace(/\/$/, '');
+            const registration = await navigator.serviceWorker.register(`${swBase}/catalogo/sw.js`, { updateViaCache: 'none' });
             console.log('[SW] ✅ Service Worker registrado:', registration.scope);
             
             // Verificar atualizações
@@ -1484,16 +1486,14 @@ window.trocarFoto = function(btn, direcao, event) {
 };
 
 /**
- * Renderiza o espaço da foto com suporte a slideshow se houver múltiplas fotos
+ * Retorna fotos e URL principal resolvida para o produto (reutilizado em Cards e Lista).
  */
-function renderizarEspacoFoto(produto) {
+function obterFotosEUrlProduto(produto) {
     let fotos = produto.fotos || [];
-    
-    // ✅ BUBBLE-UP: Se o produto pai não tem fotos, coleta fotos de todas as variações (grade)
+
     if (fotos.length === 0 && produto.variacoes && produto.variacoes.length > 0) {
         fotos = produto.variacoes.reduce((acc, v) => {
             if (v.fotos && v.fotos.length > 0) {
-                // Adiciona fotos da variação ao array, evitando duplicatas por arquivo_path
                 v.fotos.forEach(f => {
                     if (!acc.some(existente => existente.arquivo_path === f.arquivo_path)) {
                         acc.push(f);
@@ -1505,7 +1505,6 @@ function renderizarEspacoFoto(produto) {
     }
 
     let urlImagemPadrao = 'https://dummyimage.com/300x200/cccccc/ffffff.png&text=Sem+Imagem';
-    
     if (fotos.length > 0 && fotos[0].arquivo_path) {
         const rawPath = fotos[0].arquivo_path;
         if (rawPath.startsWith('http') || rawPath.startsWith('data:')) {
@@ -1518,6 +1517,15 @@ function renderizarEspacoFoto(produto) {
     } else if (produto.imagem_destaque) {
         urlImagemPadrao = produto.imagem_destaque;
     }
+
+    return { fotos, urlImagemPadrao };
+}
+
+/**
+ * Renderiza o espaço da foto com suporte a slideshow se houver múltiplas fotos
+ */
+function renderizarEspacoFoto(produto) {
+    const { fotos, urlImagemPadrao } = obterFotosEUrlProduto(produto);
 
     const nomeEscapado = (produto.nome || 'Produto').replace(/"/g, '&quot;');
 
@@ -1746,6 +1754,118 @@ function renderizarPreviaGrade(produto) {
     return html;
 }
 
+function atualizarBotoesModoVisualizacao() {
+    const btnCards = document.getElementById('btn-view-cards');
+    const btnLista = document.getElementById('btn-view-lista');
+    if (!btnCards || !btnLista) return;
+
+    const ativo = 'bg-brand-500 text-white';
+    const inativo = 'text-gray-600 hover:text-gray-800 bg-transparent';
+
+    btnCards.className = `inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${modoVisualizacao === 'cards' ? ativo : inativo}`;
+    btnLista.className = `inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${modoVisualizacao === 'lista' ? ativo : inativo}`;
+}
+
+window.alternarModoVisualizacao = function(modo) {
+    modoVisualizacao = modo === 'lista' ? 'lista' : 'cards';
+    localStorage.setItem('catalogo_view_mode', modoVisualizacao);
+    atualizarBotoesModoVisualizacao();
+    renderizarProdutos(produtosFiltrados, false);
+    if (typeof atualizarIndicadoresCarrinho === 'function') {
+        atualizarIndicadoresCarrinho();
+    }
+};
+
+function renderizarTabelaProdutos(listaProdutos, container, anexar) {
+    const linhas = listaProdutos.map(produto => {
+        const { fotos, urlImagemPadrao } = obterFotosEUrlProduto(produto);
+        const fotosParaGaleria = (fotos && fotos.length > 0) ? fotos : (produto.imagem_destaque ? [{ arquivo_path: produto.imagem_destaque }] : []);
+        const fotosJson = JSON.stringify(fotosParaGaleria).replace(/'/g, "&apos;");
+        const nomeEscapado = (produto.nome || 'Produto').replace(/"/g, '&quot;');
+
+        const variacoesComEstoque = (produto.variacoes || []).filter(v => parseFloat(v.estoque_atual || 0) > 0);
+        const temEstoqueVariacoes = produto.variacoes ? (variacoesComEstoque.length > 0) : (parseFloat(produto.estoque_atual || 0) > 0);
+        const estoqueNum = parseFloat(produto.estoque_atual || 0);
+
+        const precoFinal = (produto.em_promocao && parseFloat(produto.preco_promocional) > 0)
+            ? parseFloat(produto.preco_promocional)
+            : parseFloat(produto.preco_final || produto.preco_venda_sugerido || 0);
+        const precoOriginal = parseFloat(produto.preco_venda_sugerido || 0);
+        const temDesconto = (produto.em_promocao && precoFinal < precoOriginal && precoOriginal > 0);
+
+        const unidade = produto.unidade_medida || 'UN';
+        const categoria = produto.categoria_nome || (produto.categoria && produto.categoria.nome) || '-';
+
+        const estoqueTexto = produto.possui_grade
+            ? (temEstoqueVariacoes ? 'Várias opções' : 'Sem opções')
+            : (estoqueNum > 0 ? formatarQuantidade(produto.estoque_atual, produto.venda_fracionada) : '0');
+        const estoqueCor = (produto.possui_grade ? temEstoqueVariacoes : estoqueNum > 0) ? 'text-green-600' : 'text-red-600';
+
+        const acaoBtn = produto.possui_grade
+            ? `<button onclick="window.abrirModalVariacoes('${produto.id}')" class="${temEstoqueVariacoes ? 'bg-orange-500 hover:bg-orange-600 cursor-pointer' : 'bg-gray-400 opacity-60 cursor-not-allowed'} text-white font-bold py-1.5 px-3 rounded-lg text-xs transition-colors whitespace-nowrap" ${!temEstoqueVariacoes ? 'disabled' : ''}>🏷️ Opções</button>`
+            : `<button onclick="window.adicionarAoCarrinho1Click('${produto.id}')" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-1.5 px-3 rounded-lg text-xs transition-colors whitespace-nowrap ${estoqueNum <= 0 ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}" ${estoqueNum <= 0 ? 'disabled' : ''}>🛒 Adicionar</button>`;
+
+        return `
+        <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors relative" data-produto-card="${produto.id}">
+            <td class="p-3 w-16">
+                <div class="w-12 h-12 rounded-lg bg-gray-100 border border-gray-200 overflow-hidden flex items-center justify-center cursor-zoom-in shrink-0"
+                     onclick="abrirGaleria(0, '${fotosJson}')">
+                    <img src="${urlImagemPadrao}" alt="${nomeEscapado}" class="w-full h-full object-cover" onerror="this.src='https://dummyimage.com/100x100/cccccc/ffffff.png&text=Sem+Foto'">
+                </div>
+            </td>
+            <td class="p-3 min-w-[240px]">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-bold text-sm text-gray-800">${produto.nome}</span>
+                    <span class="badge-no-carrinho hidden bg-emerald-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">✓ No Carrinho</span>
+                    ${temDesconto ? '<span class="bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">OFERTA</span>' : ''}
+                    ${produto.possui_grade ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700">GRADE</span>' : ''}
+                    ${produto.venda_fracionada ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-700">FRAC.</span>' : ''}
+                </div>
+                ${produto.descricao ? `<div class="text-xs text-gray-500 line-clamp-1 mt-0.5">${produto.descricao}</div>` : ''}
+            </td>
+            <td class="p-3 text-xs font-mono text-gray-600 whitespace-nowrap">${produto.codigo_barras || '-'}</td>
+            <td class="p-3 text-xs font-mono text-gray-600 whitespace-nowrap">${produto.codigo_referencia || '-'}</td>
+            <td class="p-3 text-xs font-semibold text-gray-700 uppercase whitespace-nowrap">${produto.marca || '-'}</td>
+            <td class="p-3 text-xs text-gray-600 whitespace-nowrap">${categoria}</td>
+            <td class="p-3 text-xs font-bold text-gray-700 text-center whitespace-nowrap">${unidade}</td>
+            <td class="p-3 whitespace-nowrap text-right">
+                ${temDesconto ? `<div class="text-[10px] text-gray-400 line-through">${formatarMoeda(precoOriginal)}</div>` : ''}
+                <div class="text-sm font-black text-brand-600">${formatarMoeda(precoFinal)}</div>
+            </td>
+            <td class="p-3 text-xs font-semibold whitespace-nowrap text-center ${estoqueCor}">${estoqueTexto}</td>
+            <td class="p-3 text-right whitespace-nowrap">${acaoBtn}</td>
+        </tr>`;
+    }).join('');
+
+    const tbodyExistente = anexar ? document.getElementById('catalogo-tabela-body') : null;
+    if (tbodyExistente) {
+        tbodyExistente.insertAdjacentHTML('beforeend', linhas);
+    } else {
+        container.innerHTML = `
+        <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="min-w-[1050px] w-full text-left border-collapse">
+                    <thead class="bg-gray-100 text-gray-700 text-[11px] font-bold uppercase tracking-wider border-b border-gray-200">
+                        <tr>
+                            <th class="p-3">Foto</th>
+                            <th class="p-3">Produto</th>
+                            <th class="p-3">Cód. Barras</th>
+                            <th class="p-3">Referência</th>
+                            <th class="p-3">Marca</th>
+                            <th class="p-3">Grupo</th>
+                            <th class="p-3 text-center">Und.</th>
+                            <th class="p-3 text-right">Preço</th>
+                            <th class="p-3 text-center">Estoque</th>
+                            <th class="p-3 text-right">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="catalogo-tabela-body">${linhas}</tbody>
+                </table>
+            </div>
+        </div>`;
+    }
+}
+
 function renderizarProdutos(listaProdutos, anexar = false) {
     console.log(`[App] 🎨 Renderizando ${listaProdutos.length} produtos (anexar: ${anexar})...`);
     const container = document.getElementById('catalogo-produtos');
@@ -1754,6 +1874,11 @@ function renderizarProdutos(listaProdutos, anexar = false) {
         console.error('[App] Container de produtos não encontrado');
         return;
     }
+
+    atualizarBotoesModoVisualizacao();
+    container.className = modoVisualizacao === 'lista'
+        ? 'block w-full'
+        : 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
     
     if (!anexar && listaProdutos.length === 0) {
         const termoBusca = document.getElementById('busca-produto')?.value?.trim() || '';
@@ -1777,7 +1902,10 @@ function renderizarProdutos(listaProdutos, anexar = false) {
         return;
     }
     
-    const htmlCards = listaProdutos.map(produto => {
+    if (modoVisualizacao === 'lista') {
+        renderizarTabelaProdutos(listaProdutos, container, anexar);
+    } else {
+        const htmlCards = listaProdutos.map(produto => {
         const variacoesComEstoque = (produto.variacoes || []).filter(v => parseFloat(v.estoque_atual || 0) > 0);
         const temEstoqueVariacoes = produto.variacoes ? (variacoesComEstoque.length > 0) : (parseFloat(produto.estoque_atual || 0) > 0);
 
@@ -1858,12 +1986,13 @@ function renderizarProdutos(listaProdutos, anexar = false) {
             </div>
         </div>
     `;
-    }).join('');
-    
-    if (anexar) {
-        container.insertAdjacentHTML('beforeend', htmlCards);
-    } else {
-        container.innerHTML = htmlCards;
+        }).join('');
+        
+        if (anexar) {
+            container.insertAdjacentHTML('beforeend', htmlCards);
+        } else {
+            container.innerHTML = htmlCards;
+        }
     }
 
     container.querySelectorAll('[data-produto-card]:not([data-click-bound])').forEach(card => {
